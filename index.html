@@ -1,0 +1,1835 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lucky Draw</title>
+
+<!-- Fonts: Outfit (Latin) + Noto Sans TC (Traditional Chinese names) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+
+<!-- Confetti effect (the app still works if this CDN is unavailable) -->
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+<style>
+/* =========================================================
+   1. THEME TOKENS
+   ========================================================= */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #07070f;
+  --gold: #f7c948;
+  --gold-2: #ffe598;
+  --gold-3: #c8901a;
+  --neon: #8b5cff;
+  --pink: #ff4fd8;
+  --cyan: #22e4ff;
+  --text: #f4f2ff;
+  --muted: #a3a1c2;
+  --glass: rgba(255, 255, 255, .055);
+  --glass-2: rgba(255, 255, 255, .09);
+  --border: rgba(255, 255, 255, .12);
+  --radius: 18px;
+  --font: 'Outfit', 'Noto Sans TC', system-ui, -apple-system, 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+}
+html, body { height: 100%; }
+body {
+  font-family: var(--font);
+  color: var(--text);
+  background:
+    radial-gradient(1200px 700px at 15% -10%, rgba(139, 92, 255, .35), transparent 60%),
+    radial-gradient(900px 600px at 110% 10%, rgba(255, 79, 216, .22), transparent 60%),
+    radial-gradient(900px 700px at 50% 120%, rgba(247, 201, 72, .18), transparent 60%),
+    var(--bg);
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+body::before {
+  content: "";
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, .35) 1px, transparent 1.6px);
+  background-size: 46px 46px;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 80%);
+          mask-image: radial-gradient(ellipse at center, #000 30%, transparent 80%);
+  animation: twinkle 5s ease-in-out infinite alternate;
+}
+button { font-family: inherit; }
+
+/* =========================================================
+   2. LAYOUT
+   ========================================================= */
+.app {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column;
+  min-height: 100vh;
+  padding: clamp(10px, 2vw, 24px);
+  gap: clamp(10px, 1.6vw, 20px);
+}
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brand-badge {
+  flex-shrink: 0; width: 44px; height: 44px; border-radius: 12px;
+  display: grid; place-items: center; font-size: 22px; color: #2a1a00;
+  background: linear-gradient(135deg, var(--gold-2), var(--gold) 50%, var(--gold-3));
+  box-shadow: 0 0 24px rgba(247, 201, 72, .45);
+}
+h1 {
+  font-size: clamp(20px, 3vw, 42px); font-weight: 800; letter-spacing: .5px;
+  background: linear-gradient(90deg, var(--gold-2), var(--gold), #fff3c4, var(--gold));
+  background-size: 200% auto;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shine 6s linear infinite;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.top-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.icon-btn {
+  width: 44px; height: 44px; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--glass); color: var(--text);
+  font-size: 18px; cursor: pointer;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: background .2s, transform .15s;
+}
+.icon-btn:hover { background: var(--glass-2); transform: translateY(-1px); }
+
+.secret-dot {
+  position: fixed; top: 6px; left: 6px; z-index: 5;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: rgba(255, 255, 255, .05);
+  cursor: default; user-select: none;
+}
+
+.layout {
+  flex: 1; min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 24vw, 360px);
+  gap: clamp(10px, 1.6vw, 20px);
+}
+.glass {
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+
+/* =========================================================
+   3. STAGE + ROLLING CARD REELS
+   ========================================================= */
+.stage {
+  position: relative; min-height: 0; overflow: auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: clamp(16px, 3vw, 40px);
+  gap: clamp(12px, 2vw, 24px);
+}
+.stage-head { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 100%; }
+.prize-label {
+  font-size: clamp(18px, 2.6vw, 36px); font-weight: 800; text-align: center;
+  padding: 8px 24px; border-radius: 999px; max-width: 100%;
+  border: 1px solid rgba(247, 201, 72, .45); background: rgba(247, 201, 72, .08);
+  color: var(--gold-2); text-shadow: 0 0 18px rgba(247, 201, 72, .5);
+  overflow-wrap: anywhere;
+}
+.stage-stats { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.stat {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 6px 16px; border-radius: 12px;
+  background: rgba(0, 0, 0, .3); border: 1px solid var(--border);
+  font-size: clamp(13px, 1.3vw, 17px); color: var(--muted);
+}
+.stat b { font-size: clamp(20px, 2.4vw, 34px); color: var(--text); font-variant-numeric: tabular-nums; }
+.stat.prizes b { color: var(--gold); text-shadow: 0 0 14px rgba(247, 201, 72, .5); }
+.stat.prizes.low b { color: #ff8fa3; text-shadow: 0 0 14px rgba(255, 80, 110, .5); }
+.stat.prizes.bump { animation: pop .5s ease-out; }
+.stage-note { font-size: clamp(12px, 1.2vw, 15px); color: var(--gold-2); min-height: 1.3em; text-align: center; }
+
+.reels {
+  width: 100%; flex: 1;
+  display: grid; place-items: center; align-content: center;
+  gap: clamp(8px, 1.2vw, 16px);
+}
+.reels.single {
+  grid-template-columns: minmax(0, min(580px, 100%));
+  --card-h: clamp(72px, 11vh, 124px);
+  --card-fs: clamp(26px, 4vw, 54px);
+}
+.reels.multi {
+  grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
+  --card-h: clamp(44px, 6.5vh, 72px);
+  --card-fs: clamp(14px, 1.6vw, 24px);
+}
+.reel {
+  --gap: 8px;
+  position: relative; width: 100%;
+  height: calc(var(--card-h) * 3 + var(--gap) * 2);
+  overflow: hidden; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .45), rgba(255, 255, 255, .03), rgba(0, 0, 0, .45));
+  border: 1px solid var(--border);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 22%, #000 78%, transparent);
+          mask-image: linear-gradient(180deg, transparent, #000 22%, #000 78%, transparent);
+}
+.reel::after {
+  content: ""; position: absolute; left: 5px; right: 5px; top: 50%;
+  height: calc(var(--card-h) + 6px); transform: translateY(-50%);
+  border: 2px solid rgba(247, 201, 72, .55); border-radius: 14px;
+  box-shadow: 0 0 22px rgba(247, 201, 72, .35), inset 0 0 18px rgba(247, 201, 72, .15);
+  pointer-events: none; transition: border-color .3s, box-shadow .3s;
+}
+.reel.landed::after { border-color: var(--gold); box-shadow: 0 0 40px rgba(247, 201, 72, .7), inset 0 0 22px rgba(247, 201, 72, .3); }
+.strip {
+  display: flex; flex-direction: column; gap: var(--gap);
+  padding: 0 10px; will-change: transform;
+}
+.strip.idle-roll { padding-bottom: var(--gap); animation: roll linear infinite; }
+.card {
+  height: var(--card-h); flex: 0 0 var(--card-h);
+  display: flex; align-items: center; justify-content: center;
+  padding: 0 10px; border-radius: 12px;
+  font-size: var(--card-fs); font-weight: 800;
+  background: linear-gradient(135deg, rgba(139, 92, 255, .38), rgba(34, 228, 255, .12));
+  border: 1px solid rgba(255, 255, 255, .14);
+}
+.card:nth-child(3n+2) { background: linear-gradient(135deg, rgba(255, 79, 216, .32), rgba(139, 92, 255, .14)); }
+.card:nth-child(3n)   { background: linear-gradient(135deg, rgba(34, 228, 255, .26), rgba(139, 92, 255, .16)); }
+.card span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card.win {
+  background: linear-gradient(135deg, var(--gold-2), var(--gold) 55%, var(--gold-3));
+  color: #2b1900; border-color: transparent;
+  box-shadow: 0 0 30px rgba(247, 201, 72, .8);
+  animation: pop .5s ease-out;
+}
+.card.placeholder { color: var(--muted); font-size: clamp(16px, 1.8vw, 22px); font-weight: 600; }
+
+.controls { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+
+/* =========================================================
+   4. BUTTONS & FORM CONTROLS
+   ========================================================= */
+.btn {
+  border: 1px solid var(--border); cursor: pointer;
+  border-radius: 14px; padding: 11px 18px;
+  font-weight: 700; font-size: 15px; color: var(--text);
+  background: var(--glass-2);
+  transition: transform .15s, box-shadow .2s, opacity .2s, filter .2s;
+}
+.btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); }
+.btn:active:not(:disabled) { transform: translateY(0) scale(.98); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn:focus-visible, .icon-btn:focus-visible, .tab:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.btn.big {
+  font-size: clamp(18px, 2vw, 28px);
+  padding: clamp(14px, 1.6vw, 20px) clamp(26px, 3.4vw, 52px);
+  border-radius: 18px; min-width: 210px;
+}
+.btn-gold { background: linear-gradient(135deg, var(--gold-2), var(--gold) 50%, var(--gold-3)); color: #2a1700; border: none; box-shadow: 0 8px 30px rgba(247, 201, 72, .35); }
+.btn-neon { background: linear-gradient(135deg, var(--neon), var(--pink)); color: #fff; border: none; box-shadow: 0 8px 30px rgba(139, 92, 255, .4); }
+.btn-danger { background: rgba(255, 80, 110, .14); border-color: rgba(255, 80, 110, .4); color: #ffb3c1; }
+.btn-danger-solid { background: linear-gradient(135deg, #ff6b88, #d93a5c); color: #fff; border: none; box-shadow: 0 8px 24px rgba(255, 80, 110, .35); }
+.btn.small { padding: 8px 12px; font-size: 13px; border-radius: 10px; }
+
+textarea, input[type=text], input[type=number], input[type=search] {
+  width: 100%; font: inherit; color: var(--text);
+  background: rgba(0, 0, 0, .35); border: 1px solid var(--border);
+  border-radius: 10px; padding: 10px 12px; outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+textarea:focus, input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(247, 201, 72, .15); }
+textarea { min-height: 160px; resize: vertical; font-size: 14px; line-height: 1.5; }
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--gold); cursor: pointer; }
+
+/* =========================================================
+   5. SIDEBAR: WINNER HISTORY + NOT-DRAWN BOX
+   ========================================================= */
+.history { display: flex; flex-direction: column; padding: 16px; min-height: 0; gap: 12px; }
+.history-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.history-head h2 { font-size: 18px; font-weight: 800; }
+.history-list { list-style: none; overflow-y: auto; flex: 1 1 60%; min-height: 120px; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+.h-item {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: center;
+  padding: 10px 12px; border-radius: 12px;
+  background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .07);
+  animation: slideIn .4s ease-out;
+}
+.h-rank {
+  grid-row: span 2; min-width: 46px; height: 46px; border-radius: 10px;
+  display: grid; place-items: center; font-weight: 800; font-size: 14px;
+  background: rgba(139, 92, 255, .2); color: #cbb8ff;
+}
+.h-item[data-rank="1"] .h-rank { background: linear-gradient(135deg, var(--gold-2), var(--gold)); color: #2a1700; }
+.h-item[data-rank="2"] .h-rank { background: linear-gradient(135deg, #f1f1f6, #a9adbd); color: #222; }
+.h-item[data-rank="3"] .h-rank { background: linear-gradient(135deg, #f0b27a, #b06a2c); color: #2a1300; }
+.h-name { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; }
+.h-meta { font-size: 12px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; }
+.h-prize { color: var(--gold-2); }
+.h-share { color: #8beeff; }
+.empty { color: var(--muted); text-align: center; padding: 30px 10px; font-size: 14px; }
+
+.not-drawn {
+  flex: 0 1 auto; max-height: 38%; min-height: 0;
+  display: flex; flex-direction: column;
+  border-top: 1px solid var(--border); padding-top: 12px;
+}
+.nd-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.nd-head h3 { font-size: 15px; font-weight: 800; color: var(--muted); }
+.nd-count { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: rgba(34, 228, 255, .12); color: #8beeff; font-variant-numeric: tabular-nums; }
+.nd-list { list-style: none; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 6px; padding-right: 4px; }
+.nd-chip {
+  font-size: 13px; padding: 4px 10px; border-radius: 999px;
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .08);
+  color: var(--text); overflow-wrap: anywhere;
+}
+.nd-chip small { color: #8beeff; margin-left: 4px; }
+.nd-chip.excluded { color: var(--muted); text-decoration: line-through; }
+.nd-empty { color: var(--muted); font-size: 13px; padding: 4px 0; }
+
+/* =========================================================
+   6. MODALS (winner, export, confirm)
+   ========================================================= */
+.modal {
+  position: fixed; inset: 0; z-index: 1000;
+  display: none; place-items: center; padding: 20px;
+  background: rgba(5, 5, 15, .72);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.modal.open { display: grid; animation: fade .25s; }
+.modal-card {
+  width: min(1000px, 100%); max-height: 92vh; overflow: auto; text-align: center;
+  padding: clamp(20px, 4vw, 48px); border-radius: 26px;
+  background: linear-gradient(160deg, rgba(40, 30, 80, .94), rgba(15, 12, 35, .96));
+  border: 1px solid rgba(247, 201, 72, .4);
+  box-shadow: 0 0 80px rgba(247, 201, 72, .25), 0 30px 80px rgba(0, 0, 0, .6);
+  animation: zoomIn .5s cubic-bezier(.2, 1.4, .4, 1);
+}
+.modal-kicker { letter-spacing: 6px; text-transform: uppercase; color: var(--muted); font-size: clamp(12px, 1.2vw, 16px); }
+.modal-prize { font-size: clamp(20px, 3vw, 38px); color: var(--gold-2); font-weight: 800; margin: 8px 0 22px; overflow-wrap: anywhere; }
+.winner-grid { display: grid; gap: 14px; margin-bottom: 18px; }
+.winner-grid.many { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.w-card {
+  padding: 16px 12px 14px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--gold-2), var(--gold) 55%, var(--gold-3));
+  color: #2a1700; font-weight: 900; font-size: clamp(18px, 2vw, 28px);
+  box-shadow: 0 10px 30px rgba(247, 201, 72, .35);
+  overflow-wrap: anywhere; opacity: 0; animation: cardIn .5s forwards;
+}
+.winner-grid.one .w-card { font-size: clamp(40px, 8vw, 116px); padding: clamp(18px, 3vw, 42px); }
+.w-rank { display: block; font-size: 12px; font-weight: 700; letter-spacing: 1px; opacity: .7; margin-bottom: 4px; }
+.winner-grid.one .w-rank { font-size: clamp(14px, 1.4vw, 18px); }
+.w-share {
+  display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; background: rgba(42, 23, 0, .15);
+}
+.winner-grid.one .w-share { font-size: clamp(14px, 1.6vw, 22px); }
+.modal-left { color: var(--muted); margin-bottom: 22px; font-size: clamp(14px, 1.4vw, 18px); }
+.modal-left b { color: var(--gold); }
+
+/* Export modal */
+.export-card { width: min(720px, 100%); text-align: left; padding: clamp(18px, 3vw, 32px); animation: fade .25s; }
+.export-card h2 { font-size: 20px; margin-bottom: 6px; }
+.export-card textarea { min-height: 220px; font-family: Consolas, 'Courier New', monospace; font-size: 12.5px; white-space: pre; margin: 12px 0; }
+.export-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.export-status { margin-top: 10px; font-size: 13px; color: var(--gold-2); min-height: 1.2em; }
+
+/* NEW: in-app confirm dialog (replaces browser confirm(), which preview windows block) */
+#confirmModal { z-index: 3500; }
+.confirm-card {
+  width: min(460px, 100%); text-align: left; padding: clamp(18px, 3vw, 28px);
+  border-color: rgba(255, 80, 110, .45);
+  box-shadow: 0 0 60px rgba(255, 80, 110, .18), 0 30px 80px rgba(0, 0, 0, .6);
+  animation: fade .2s;
+}
+.confirm-card h2 { font-size: 19px; margin-bottom: 10px; }
+.confirm-card p { color: var(--muted); font-size: 14.5px; line-height: 1.6; white-space: pre-line; margin-bottom: 14px; }
+.confirm-extra { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.05); margin-bottom: 16px; font-size: 14px; cursor: pointer; }
+.confirm-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* =========================================================
+   7. HOST CONTROL PANEL (DRAWER)
+   ========================================================= */
+.drawer-backdrop { position: fixed; inset: 0; z-index: 900; background: rgba(0, 0, 0, .5); opacity: 0; pointer-events: none; transition: opacity .25s; }
+.drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+.drawer {
+  position: fixed; top: 0; right: 0; z-index: 950;
+  width: min(600px, 100%); height: 100%;
+  display: flex; flex-direction: column;
+  background: rgba(14, 13, 30, .97); border-left: 1px solid var(--border);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  transform: translateX(105%); transition: transform .3s cubic-bezier(.2, .8, .2, 1);
+}
+.drawer.open { transform: none; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.drawer-head h2 { font-size: 18px; }
+.tabs { display: flex; gap: 6px; padding: 12px 20px 0; }
+.tab {
+  flex: 1; padding: 10px 6px; cursor: pointer; font-weight: 600; font-size: 14px;
+  color: var(--muted); background: transparent;
+  border: 1px solid transparent; border-bottom: none; border-radius: 10px 10px 0 0;
+}
+.tab.active { color: var(--text); background: var(--glass-2); border-color: var(--border); }
+.tab-body { flex: 1; overflow-y: auto; padding: 18px 20px 40px; border-top: 1px solid var(--border); }
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+.section { margin-bottom: 22px; }
+.section h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--gold-2); margin-bottom: 10px; }
+.hint { font-size: 12.5px; color: var(--muted); margin-top: 6px; line-height: 1.55; }
+.hint code { color: var(--gold-2); background: rgba(255,255,255,.07); padding: 1px 5px; border-radius: 5px; font-family: inherit; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row + .row { margin-top: 8px; }
+.row > input { flex: 1; min-width: 110px; }
+.row.between { justify-content: space-between; }
+.row.between h3 { margin-bottom: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.grid2 label.field { margin: 0 0 4px; }
+.preview { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(0,0,0,.3); font-size: 13px; color: var(--muted); }
+.preview b { color: var(--gold); }
+
+.cand-list { list-style: none; display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; margin-top: 10px; }
+.cand { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+.cand .nm { flex: 1; overflow-wrap: anywhere; }
+.share-box { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.share-box input { width: 56px; padding: 5px 6px; text-align: center; }
+.cand.couple { background: rgba(34, 228, 255, .06); }
+.pill { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(34, 228, 255, .12); color: #8beeff; white-space: nowrap; }
+.pill.drawn { background: rgba(255, 255, 255, .08); color: var(--muted); }
+.del { width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; border: 1px solid rgba(255, 80, 110, .4); background: rgba(255, 80, 110, .12); color: #ffb3c1; cursor: pointer; }
+
+.odds-list { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.odds-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) 80px 64px;
+  gap: 6px 10px; align-items: center;
+  padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, .04);
+}
+.odds-row.sel { background: rgba(247, 201, 72, .09); }
+.odds-row.zero .odds-name { color: var(--muted); text-decoration: line-through; }
+.odds-name { overflow-wrap: anywhere; }
+.odds-name small { color: #8beeff; margin-left: 4px; }
+.odds-row input[type=number] { padding: 6px 8px; text-align: center; }
+.odds-pct { text-align: right; font-variant-numeric: tabular-nums; color: var(--gold-2); font-weight: 700; font-size: 14px; }
+.odds-bar { grid-column: 2 / -1; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.odds-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--neon), var(--gold)); transition: width .25s; }
+
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, .04); cursor: pointer; }
+.switch + .switch { margin-top: 8px; }
+.switch input { position: absolute; opacity: 0; pointer-events: none; }
+.track { position: relative; flex-shrink: 0; width: 46px; height: 26px; border-radius: 999px; background: rgba(255, 255, 255, .15); transition: background .2s; }
+.track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.switch input:checked + .track { background: linear-gradient(90deg, var(--gold), var(--gold-3)); }
+.switch input:checked + .track::after { transform: translateX(20px); }
+.switch input:focus-visible + .track { outline: 2px solid var(--gold); outline-offset: 2px; }
+label.field { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.prize-box { padding: 12px 14px; border-radius: 12px; background: rgba(247, 201, 72, .06); border: 1px solid rgba(247, 201, 72, .25); }
+.prize-box .big-num { font-size: 22px; font-weight: 800; color: var(--gold); }
+kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6px; background: rgba(255, 255, 255, .1); border: 1px solid var(--border); }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; z-index: 4000;
+  transform: translate(-50%, 30px); opacity: 0; pointer-events: none;
+  padding: 12px 18px; border-radius: 12px; max-width: 90vw; text-align: center;
+  background: rgba(20, 18, 40, .96); border: 1px solid var(--border);
+  transition: opacity .3s, transform .3s;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* =========================================================
+   8. ANIMATIONS
+   ========================================================= */
+@keyframes shine   { to { background-position: 200% center; } }
+@keyframes twinkle { from { opacity: .35; } to { opacity: .75; } }
+@keyframes roll    { to { transform: translateY(-50%); } }
+@keyframes pop     { 0% { transform: scale(.9); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@keyframes fade    { from { opacity: 0; } }
+@keyframes zoomIn  { from { opacity: 0; transform: scale(.7); } }
+@keyframes cardIn  { from { opacity: 0; transform: translateY(24px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes slideIn { from { opacity: 0; transform: translateX(16px); } }
+
+/* =========================================================
+   9. RESPONSIVE
+   ========================================================= */
+@media (min-width: 961px) { .app { height: 100vh; } }
+@media (max-width: 960px) {
+  .layout { grid-template-columns: 1fr; }
+  .history { max-height: 620px; }
+  .not-drawn { max-height: 220px; }
+  .reels.multi { --cols: 2 !important; --card-h: 46px; --card-fs: 16px; }
+}
+@media (max-width: 480px) {
+  .controls { width: 100%; }
+  .btn.big { min-width: 0; flex: 1; padding: 14px 10px; }
+  .reels.multi .reel { --gap: 6px; }
+  .odds-row { grid-template-columns: auto minmax(0, 1fr) 70px 56px; }
+  .cand { flex-wrap: wrap; }
+  .grid2 { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .strip.idle-roll, h1, body::before { animation: none; }
+}
+</style>
+</head>
+
+<body>
+<div class="secret-dot" id="secretDot" aria-hidden="true"></div>
+
+<div class="app">
+  <!-- ===== Header ===== -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge" aria-hidden="true">★</div>
+      <h1 id="eventTitle">Lucky Draw</h1>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="btnMute" type="button" aria-label="Toggle sound">🔊</button>
+      <button class="icon-btn" id="btnFullscreen" type="button" aria-label="Toggle full screen">⛶</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ===== Stage ===== -->
+    <section class="stage glass" aria-label="Draw stage">
+      <div class="stage-head">
+        <div class="prize-label" id="prizeLabel">Lucky Prize</div>
+        <div class="stage-stats">
+          <div class="stat prizes" id="statPrizes"><span id="statPrizesLabel">剩餘獎品</span> <b id="prizesLeft">10</b><span id="prizesTotal">/ 10</span></div>
+          <div class="stat"><span id="statPeopleLabel">參加者</span> <b id="poolCount">0</b></div>
+        </div>
+        <div class="stage-note" id="stageNote" aria-live="polite"></div>
+      </div>
+      <div class="reels single" id="reels"></div>
+      <div class="controls">
+        <button class="btn btn-gold big" id="btnDraw1" type="button">🎯 Draw ×1</button>
+        <button class="btn btn-neon big" id="btnDraw10" type="button">✨ Draw ×10</button>
+      </div>
+    </section>
+
+    <!-- ===== Sidebar: winners + not drawn ===== -->
+    <aside class="history glass" aria-label="Winner history">
+      <div class="history-head">
+        <h2>🏆 Winners</h2>
+        <button class="btn small" id="btnExport" type="button">⬇ Export CSV</button>
+      </div>
+      <ol class="history-list" id="historyList"></ol>
+
+      <div class="not-drawn" id="notDrawnBox">
+        <div class="nd-head">
+          <h3 id="ndTitle">未抽中</h3>
+          <span class="nd-count" id="ndCount">0</span>
+        </div>
+        <ul class="nd-list" id="ndList"></ul>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<!-- ===== Winner modal ===== -->
+<div class="modal" id="winnerModal" role="dialog" aria-modal="true" aria-labelledby="modalKicker">
+  <div class="modal-card">
+    <div class="modal-kicker" id="modalKicker">Congratulations</div>
+    <div class="modal-prize" id="modalPrize"></div>
+    <div class="winner-grid" id="winnerGrid" aria-live="polite"></div>
+    <div class="modal-left" id="modalLeft"></div>
+    <button class="btn btn-gold big" id="btnCloseModal" type="button">Continue</button>
+  </div>
+</div>
+
+<!-- ===== Export modal ===== -->
+<div class="modal" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+  <div class="modal-card export-card">
+    <h2 id="exportTitle">⬇ Export results</h2>
+    <p class="hint">If “Download” does nothing (some previews / embedded viewers block downloads), use “Copy for Excel” and paste into a blank Excel sheet.</p>
+    <textarea id="exportText" readonly aria-label="CSV content"></textarea>
+    <div class="export-actions">
+      <button class="btn btn-gold" id="btnDoDownload" type="button">⬇ Download .csv</button>
+      <button class="btn" id="btnCopyExcel" type="button">📋 Copy for Excel</button>
+      <button class="btn" id="btnCloseExport" type="button">Close</button>
+    </div>
+    <div class="export-status" id="exportStatus" aria-live="polite"></div>
+  </div>
+</div>
+
+<!-- ===== NEW: In-app confirm dialog ===== -->
+<div class="modal" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMsg">
+  <div class="modal-card confirm-card">
+    <h2 id="confirmTitle">確認</h2>
+    <p id="confirmMsg"></p>
+    <label class="confirm-extra" id="confirmExtraWrap">
+      <input type="checkbox" id="confirmExtra" />
+      <span id="confirmExtraLabel"></span>
+    </label>
+    <div class="confirm-actions">
+      <button class="btn" id="btnConfirmNo" type="button">取消</button>
+      <button class="btn btn-danger-solid" id="btnConfirmYes" type="button">確定</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Host Control Panel ===== -->
+<div class="drawer-backdrop" id="hostBackdrop"></div>
+<aside class="drawer" id="hostPanel" aria-hidden="true" aria-label="Host control panel">
+  <div class="drawer-head">
+    <h2>⚙ Host Control Panel</h2>
+    <button class="icon-btn" id="btnCloseHost" type="button" aria-label="Close host panel">✕</button>
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-tab="cands" type="button" role="tab">Participants</button>
+    <button class="tab" data-tab="odds" type="button" role="tab">Probability</button>
+    <button class="tab" data-tab="settings" type="button" role="tab">Quota &amp; Settings</button>
+  </div>
+
+  <div class="tab-body">
+    <!-- ---- Participants ---- -->
+    <div class="tab-pane active" data-pane="cands">
+      <div class="section">
+        <h3>Bulk input</h3>
+        <textarea id="bulkInput" placeholder="陳大文&#10;張生、張太&#10;李小明 *3"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button class="btn btn-gold small" id="btnBulkUpdate" type="button">Update List</button>
+          <button class="btn small" id="btnBulkAppend" type="button">Append to List</button>
+        </div>
+        <p class="hint">
+          One entry per line (commas also split entries).<br>
+          <b>Couples / families:</b> put them on one line joined with <code>、</code> or <code>&amp;</code>, e.g. <code>張生、張太</code> → automatically takes <b>2</b>.<br>
+          Or set the number yourself with <code>*N</code>, e.g. <code>李家 *3</code>.<br>
+          “Update List” keeps the weight, count and drawn status of names that already exist.
+        </p>
+      </div>
+
+      <div class="section">
+        <h3>Add a single entry</h3>
+        <div class="row">
+          <input type="text" id="singleName" placeholder="Name (e.g. 張生、張太)" maxlength="60" />
+          <input type="number" id="singleShare" value="1" min="1" max="10" step="1" style="max-width:80px;flex:0 0 80px" aria-label="Count this entry takes" title="How many this entry takes" />
+          <button class="btn small" id="btnAddOne" type="button">Add</button>
+        </div>
+        <p class="hint">The number box = how many <span class="unitWord">獎品</span> this entry takes when drawn (couple = 2).</p>
+      </div>
+
+      <div class="section">
+        <div class="row between">
+          <h3>Entries (<span id="candCount">0</span>) · People (<span id="peopleCount">0</span>)</h3>
+          <button class="btn btn-danger small" id="btnClearAll" type="button">Clear All</button>
+        </div>
+        <ul class="cand-list" id="candList"></ul>
+      </div>
+    </div>
+
+    <!-- ---- Probability ---- -->
+    <div class="tab-pane" data-pane="odds">
+      <div class="section">
+        <h3>Probability weights</h3>
+        <p class="hint">Weight 1 = normal chance · 2 = double · 0.5 = half · 0 = excluded (stays on the list). For a fair draw, keep couples at weight 1. The % shows the chance for the next single draw; entries that can't fit the remaining quota show 0%.</p>
+      </div>
+      <div class="row"><input type="search" id="oddsSearch" placeholder="Search name…" /></div>
+      <div class="row">
+        <button class="btn small" id="btnSelAll" type="button">Select all shown</button>
+        <button class="btn small" id="btnSelNone" type="button">Clear selection</button>
+        <span class="hint" style="margin:0">Selected: <b id="selCount">0</b></span>
+      </div>
+      <div class="row">
+        <input type="number" id="bulkWeight" value="2" min="0" max="100" step="0.5" aria-label="Weight for selected" />
+        <button class="btn btn-gold small" id="btnApplyWeight" type="button">Set weight for selected</button>
+        <button class="btn small" id="btnResetWeights" type="button">Reset all to 1</button>
+      </div>
+      <div class="odds-list" id="oddsList"></div>
+    </div>
+
+    <!-- ---- Quota & Settings ---- -->
+    <div class="tab-pane" data-pane="settings">
+      <div class="section">
+        <h3>Quota (獎品 / 名額)</h3>
+        <div class="prize-box">
+          <label class="field" for="totalPrizesInput">Total for this round (0 = no limit)</label>
+          <div class="row">
+            <input type="number" id="totalPrizesInput" min="0" max="9999" step="1" style="max-width:120px" />
+            <span>Used: <span class="big-num" id="usedPrizes">0</span> · Left: <span class="big-num" id="leftPrizes">0</span></span>
+          </div>
+          <div class="row">
+            <button class="btn small" id="btnResetPrizes" type="button">↺ Restart count</button>
+          </div>
+          <p class="hint">
+            Each winner uses as many as their entry's number (couple = 2).<br>
+            When only 1 is left, entries needing 2+ are skipped automatically, and the screen shows a short note.<br>
+            <b>Draw ×10</b> keeps drawing until 10 are used (or the quota runs out), so it may show fewer than 10 cards if couples are drawn.<br>
+            New round: change the label / total, then click “Restart count”.
+          </p>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Wording on screen</h3>
+        <div class="grid2">
+          <div>
+            <label class="field" for="unitLabelInput">Item word (e.g. 獎品 / 名額 / 禮物包)</label>
+            <input type="text" id="unitLabelInput" maxlength="12" />
+          </div>
+          <div>
+            <label class="field" for="unitCounterInput">Measure word (e.g. 份 / 個 / 位)</label>
+            <input type="text" id="unitCounterInput" maxlength="4" />
+          </div>
+          <div>
+            <label class="field" for="peopleLabelInput">People counter label</label>
+            <input type="text" id="peopleLabelInput" maxlength="12" />
+          </div>
+          <div>
+            <label class="field" for="notDrawnLabelInput">Not-drawn box title</label>
+            <input type="text" id="notDrawnLabelInput" maxlength="12" />
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn small" id="btnPresetQuota" type="button">Preset: 名額 / 個</button>
+        </div>
+        <div class="preview" id="wordPreview"></div>
+      </div>
+
+      <div class="section">
+        <h3>Display</h3>
+        <label class="field" for="titleInput">Event title</label>
+        <input type="text" id="titleInput" maxlength="60" />
+        <label class="field" for="prizeInput" style="margin-top:12px">Current prize / round label (saved with each winner)</label>
+        <input type="text" id="prizeInput" maxlength="60" />
+        <div style="margin-top:12px">
+          <label class="switch">
+            <span>Show “not drawn” box on main screen</span>
+            <input type="checkbox" id="showNotDrawnToggle" />
+            <span class="track"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Draw rules</h3>
+        <label class="switch">
+          <span>Remove winner from pool after drawing<br><small class="hint">No repeat winners</small></span>
+          <input type="checkbox" id="removeToggle" />
+          <span class="track"></span>
+        </label>
+        <div class="row" style="margin-top:10px">
+          <button class="btn small" id="btnResetPool" type="button">↺ Reset Pool</button>
+        </div>
+        <p class="hint">Reset Pool puts every drawn participant back. History and quota count are kept.</p>
+      </div>
+
+      <div class="section">
+        <h3>Data</h3>
+        <div class="row">
+          <button class="btn btn-danger small" id="btnClearHistory" type="button">Clear Winner History</button>
+          <button class="btn btn-danger small" id="btnFactory" type="button">Reset Everything</button>
+        </div>
+        <p class="hint">Everything is saved automatically in this browser (localStorage).</p>
+      </div>
+
+      <div class="section">
+        <h3>Shortcuts</h3>
+        <p class="hint"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>H</kbd> or triple-click the top-left corner: open/close this panel<br>
+        <kbd>Space</kbd>: Draw ×1 · <kbd>Esc</kbd>: close windows</p>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+     CONFIG
+     ========================================================= */
+  const STORE_KEY    = 'luckyDraw.v1';   // same key as earlier versions, old data is migrated
+  const MULTI_PRIZES = 10;
+  const MAX_SHARE    = 10;
+  const SAMPLE = [
+    '陳大文', '李小明', '黃美玲', '張生、張太', '林嘉欣', '王家豪', '劉麗珠', '何生、何太', '吳淑芬', '鄭國華',
+    'Alice Wong', 'Bob Chan', 'Carmen Lee', 'David Lam', 'Emily Ho', 'Frankie Ng', 'Grace Yip', 'Henry Tse'
+  ];
+
+  /* =========================================================
+     HELPERS
+     ========================================================= */
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function ordinal(n) {
+    const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  }
+  function clampW(v) {
+    const n = parseFloat(v);
+    if (!Number.isFinite(n)) return 1;
+    return Math.min(100, Math.max(0, Math.round(n * 10) / 10));
+  }
+  function clampShare(v) {
+    const n = parseInt(v, 10);
+    if (!Number.isFinite(n)) return 1;
+    return Math.min(MAX_SHARE, Math.max(1, n));
+  }
+  function clampTotal(v) {
+    const n = parseInt(v, 10);
+    if (!Number.isFinite(n) || n < 0) return 0;
+    return Math.min(9999, n);
+  }
+  function secureRandom() {
+    if (window.crypto && crypto.getRandomValues) {
+      const a = new Uint32Array(1);
+      crypto.getRandomValues(a);
+      return a[0] / 4294967296;
+    }
+    return Math.random();
+  }
+
+  /* ---- Editable wording ---- */
+  const W = {
+    item:     () => (state.settings.unitLabel || '獎品').trim() || '獎品',
+    counter:  () => (state.settings.unitCounter || '份').trim() || '份',
+    people:   () => (state.settings.peopleLabel || '參加者').trim() || '參加者',
+    notDrawn: () => (state.settings.notDrawnLabel || '未抽中').trim() || '未抽中',
+    qty: n => `${n} ${W.counter()}${W.item()}`
+  };
+
+  function parseEntry(raw) {
+    let s = raw.trim();
+    let share = null;
+    const m = s.match(/\s*[*×xX]\s*(\d{1,2})\s*$/);
+    if (m && s.length > m[0].length) { share = clampShare(m[1]); s = s.slice(0, -m[0].length).trim(); }
+    s = s.slice(0, 60);
+    if (share === null) {
+      const parts = s.split(/\s*[、&＆+＋/／]\s*/).filter(Boolean);
+      share = clampShare(parts.length);
+    }
+    return { name: s, share };
+  }
+  function parseEntries(text) {
+    return text.split(/[\n\r,，;；]+/).map(x => x.trim()).filter(Boolean).map(parseEntry).filter(e => e.name);
+  }
+  const entryToLine = c => {
+    const auto = parseEntry(c.name).share;
+    return c.share === auto ? c.name : `${c.name} *${c.share}`;
+  };
+
+  /* =========================================================
+     STATE + PERSISTENCE
+     ========================================================= */
+  function defaultSettings() {
+    return {
+      removeWinner: true, muted: false, title: 'Lucky Draw', prize: 'Lucky Prize', totalPrizes: 10,
+      unitLabel: '獎品', unitCounter: '份', peopleLabel: '參加者',
+      notDrawnLabel: '未抽中', showNotDrawn: true
+    };
+  }
+  function defaultState() {
+    return {
+      candidates: SAMPLE.map(line => { const e = parseEntry(line); return { id: uid(), name: e.name, weight: 1, share: e.share }; }),
+      drawn: [],
+      history: [],
+      prizesUsed: 0,
+      settings: defaultSettings()
+    };
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return defaultState();
+      const s = JSON.parse(raw), d = defaultState();
+      const settings = Object.assign(defaultSettings(), s.settings || {});
+      settings.totalPrizes = clampTotal(settings.totalPrizes);
+      return {
+        candidates: Array.isArray(s.candidates)
+          ? s.candidates.filter(c => c && typeof c.name === 'string')
+              .map(c => ({ id: c.id || uid(), name: c.name, weight: clampW(c.weight), share: clampShare(c.share ?? 1) }))
+          : d.candidates,
+        drawn:   Array.isArray(s.drawn) ? s.drawn : [],
+        history: Array.isArray(s.history) ? s.history.map(h => ({ ...h, share: clampShare(h.share ?? 1) })) : [],
+        prizesUsed: Math.max(0, parseInt(s.prizesUsed, 10) || 0),
+        settings
+      };
+    } catch (e) {
+      return defaultState();
+    }
+  }
+  let state = load();
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+    catch (e) { toast('⚠ Could not save — browser storage is full or blocked'); }
+  }
+
+  /* ---- Quota helpers ---- */
+  const limited    = () => state.settings.totalPrizes > 0;
+  const prizesLeft = () => limited() ? Math.max(0, state.settings.totalPrizes - state.prizesUsed) : Infinity;
+
+  /* ---- Pool helpers ---- */
+  const drawnSet   = () => new Set(state.drawn);
+  const activePool = () => { const d = drawnSet(); return state.candidates.filter(c => !d.has(c.id)); };
+  const eligible   = (budget = prizesLeft()) => activePool().filter(c => c.weight > 0 && c.share <= budget);
+  const blockedBySize = () => {
+    const left = prizesLeft();
+    return activePool().filter(c => c.weight > 0 && c.share > left);
+  };
+  function notDrawnList() {
+    const won = new Set(state.history.map(h => h.name));
+    return state.candidates.filter(c => !won.has(c.name));
+  }
+
+  /* =========================================================
+     IN-APP CONFIRM DIALOG
+     Fix: the browser's built-in confirm() is silently blocked in
+     preview / embedded windows (it returns "cancel" without showing
+     anything), which made Clear History / Clear All / Reset look dead.
+     askConfirm() shows our own dialog instead and returns a Promise:
+       → { ok: true/false, extra: true/false }
+     ========================================================= */
+  const confirmModal = $('#confirmModal');
+  let confirmResolve = null;
+
+  function askConfirm({ title = '確認', message = '', okText = '確定', cancelText = '取消', extraLabel = '', extraDefault = false } = {}) {
+    if (confirmResolve) confirmResolve({ ok: false, extra: false });   // close any previous one
+    $('#confirmTitle').textContent = title;
+    $('#confirmMsg').textContent = message;
+    $('#btnConfirmYes').textContent = okText;
+    $('#btnConfirmNo').textContent = cancelText;
+    const wrap = $('#confirmExtraWrap');
+    wrap.style.display = extraLabel ? '' : 'none';
+    $('#confirmExtraLabel').textContent = extraLabel;
+    $('#confirmExtra').checked = !!extraDefault;
+    confirmModal.classList.add('open');
+    setTimeout(() => $('#btnConfirmNo').focus(), 50);   // safe default focus
+    return new Promise(resolve => { confirmResolve = resolve; });
+  }
+  function finishConfirm(ok) {
+    if (!confirmResolve) return;
+    const extra = $('#confirmExtra').checked;
+    confirmModal.classList.remove('open');
+    const r = confirmResolve; confirmResolve = null;
+    r({ ok, extra });
+  }
+  const confirmOpen = () => confirmModal.classList.contains('open');
+
+  /* =========================================================
+     DRAW ENGINE
+     ========================================================= */
+  function weightedSample(maxPicks, budget) {
+    let pool = eligible(budget).slice();
+    const out = [];
+    while (out.length < maxPicks && budget > 0) {
+      pool = pool.filter(c => c.share <= budget);
+      if (!pool.length) break;
+      const total = pool.reduce((s, c) => s + c.weight, 0);
+      let r = secureRandom() * total;
+      let idx = pool.length - 1;
+      for (let i = 0; i < pool.length; i++) {
+        r -= pool[i].weight;
+        if (r < 0) { idx = i; break; }
+      }
+      const pick = pool[idx];
+      out.push(pick);
+      budget -= pick.share;
+      pool.splice(idx, 1);
+    }
+    return out;
+  }
+
+  /* =========================================================
+     SOUND (Web Audio API)
+     ========================================================= */
+  const sfx = {
+    ctx: null,
+    get() {
+      if (state.settings.muted) return null;
+      if (!this.ctx) {
+        const C = window.AudioContext || window.webkitAudioContext;
+        if (!C) return null;
+        this.ctx = new C();
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return this.ctx;
+    },
+    tone(freq, start, dur, type, dest, vol = 1) {
+      const a = this.ctx;
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, start);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(vol, start + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      o.connect(g); g.connect(dest);
+      o.start(start); o.stop(start + dur + 0.05);
+    },
+    tick() {
+      const a = this.get(); if (!a) return;
+      const t = a.currentTime;
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'square';
+      o.frequency.value = 1300 + Math.random() * 250;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.06, t + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+      o.connect(g); g.connect(a.destination);
+      o.start(t); o.stop(t + 0.05);
+    },
+    land() {
+      const a = this.get(); if (!a) return;
+      const t = a.currentTime;
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(220, t);
+      o.frequency.exponentialRampToValueAtTime(90, t + 0.18);
+      g.gain.setValueAtTime(0.25, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      o.connect(g); g.connect(a.destination);
+      o.start(t); o.stop(t + 0.25);
+    },
+    fanfare() {
+      const a = this.get(); if (!a) return;
+      const t = a.currentTime + 0.02;
+      const master = a.createGain(); master.gain.value = 0.18;
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+      master.connect(lp); lp.connect(a.destination);
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, t + i * 0.11, 0.18, 'triangle', master));
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(f => this.tone(f, t + 0.48, 1.3, 'sawtooth', master, 0.3));
+      [261.63, 392].forEach(f => this.tone(f, t + 0.48, 1.4, 'triangle', master, 0.6));
+    }
+  };
+
+  /* =========================================================
+     CONFETTI
+     ========================================================= */
+  function celebrate(big) {
+    if (typeof window.confetti !== 'function') return;
+    const colors = ['#f7c948', '#ffe598', '#8b5cff', '#ff4fd8', '#22e4ff', '#ffffff'];
+    const base = { colors, zIndex: 3000, disableForReducedMotion: true };
+    confetti({ ...base, particleCount: big ? 240 : 160, spread: 100, startVelocity: 55, origin: { y: 0.6 } });
+    const end = Date.now() + (big ? 2200 : 1500);
+    (function side() {
+      confetti({ ...base, particleCount: 6, angle: 60,  spread: 60, origin: { x: 0, y: 0.75 } });
+      confetti({ ...base, particleCount: 6, angle: 120, spread: 60, origin: { x: 1, y: 0.75 } });
+      if (Date.now() < end) requestAnimationFrame(side);
+    })();
+  }
+
+  /* =========================================================
+     STAGE — idle rolling cards
+     ========================================================= */
+  const reelsWrap = $('#reels');
+  let busy = false;
+
+  function makeCard(name, extra) {
+    const c = el('div', 'card' + (extra ? ' ' + extra : ''));
+    c.appendChild(el('span', '', name));
+    return c;
+  }
+
+  function renderIdle() {
+    if (busy) return;
+    reelsWrap.className = 'reels single';
+    reelsWrap.style.removeProperty('--cols');
+    reelsWrap.innerHTML = '';
+    const reel = el('div', 'reel');
+    const strip = el('div', 'strip');
+    const names = eligible().map(c => c.name);
+
+    if (!names.length) {
+      let msg = 'No participants yet';
+      if (limited() && prizesLeft() === 0) msg = `🎉 ${W.item()}已全部派出`;
+      else if (state.candidates.length) msg = 'Pool is empty';
+      strip.appendChild(makeCard('', 'placeholder'));
+      strip.appendChild(makeCard(msg, 'placeholder'));
+      strip.appendChild(makeCard('', 'placeholder'));
+    } else {
+      const list = names.slice().sort(() => Math.random() - 0.5).slice(0, 40);
+      while (list.length < 4) list.push(...list);
+      [...list, ...list].forEach(n => strip.appendChild(makeCard(n)));
+      strip.classList.add('idle-roll');
+      strip.style.animationDuration = Math.max(6, list.length * 0.9) + 's';
+    }
+    reel.appendChild(strip);
+    reelsWrap.appendChild(reel);
+  }
+
+  /* =========================================================
+     STAGE — draw reels
+     ========================================================= */
+  function buildReels(winners) {
+    const multi = winners.length > 1;
+    reelsWrap.className = 'reels ' + (multi ? 'multi' : 'single');
+    reelsWrap.style.setProperty('--cols', Math.min(5, winners.length));
+    reelsWrap.innerHTML = '';
+    const filler = activePool().filter(c => c.weight > 0).map(c => c.name);
+    if (!filler.length) filler.push(...winners.map(w => w.name));
+    const randomName = () => filler[Math.floor(Math.random() * filler.length)];
+
+    return winners.map((w, i) => {
+      const reel = el('div', 'reel');
+      const strip = el('div', 'strip');
+      const target = multi ? 34 + i * 3 : 58;
+      for (let k = 0; k < target; k++) strip.appendChild(makeCard(randomName()));
+      strip.appendChild(makeCard(w.name));
+      strip.appendChild(makeCard(randomName()));
+      strip.appendChild(makeCard(randomName()));
+      reel.appendChild(strip);
+      reelsWrap.appendChild(reel);
+      return { reel, strip, target, dur: multi ? 3600 + i * 380 : 5800 };
+    });
+  }
+
+  const easeOutQuart = t => 1 - Math.pow(1 - t, 4);
+
+  function animateReels(specs) {
+    return new Promise(resolve => {
+      specs.forEach(s => {
+        const c0 = s.strip.children[0], c1 = s.strip.children[1];
+        s.step   = c1.offsetTop - c0.offsetTop;
+        s.cardH  = c0.offsetHeight;
+        s.center = (s.reel.clientHeight - s.cardH) / 2;
+        s.D      = s.target * s.step;
+        s.prev = 0; s.last = -1; s.done = false;
+        s.strip.style.transform = `translate3d(0, ${s.center}px, 0)`;
+      });
+      const t0 = performance.now();
+      let lastTick = 0;
+      function frame(now) {
+        let all = true;
+        for (const s of specs) {
+          if (s.done) continue;
+          const t = Math.min(1, (now - t0) / s.dur);
+          const dist = s.D * easeOutQuart(t);
+          s.strip.style.transform = `translate3d(0, ${s.center - dist}px, 0)`;
+          const v = Math.abs(dist - s.prev); s.prev = dist;
+          s.strip.style.filter = v > 6 ? `blur(${Math.min(3, v / 14).toFixed(1)}px)` : 'none';
+          const idx = Math.round(dist / s.step);
+          if (idx !== s.last) {
+            s.last = idx;
+            if (now - lastTick > 28) { lastTick = now; sfx.tick(); }
+          }
+          if (t >= 1) {
+            s.done = true;
+            s.strip.style.filter = 'none';
+            s.reel.classList.add('landed');
+            s.strip.children[s.target].classList.add('win');
+            sfx.land();
+          } else {
+            all = false;
+          }
+        }
+        if (all) resolve(); else requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+  /* =========================================================
+     DRAW FLOW
+     ========================================================= */
+  async function startDraw(mode) {
+    if (busy || anyModalOpen()) return;
+    const left = prizesLeft();
+    if (limited() && left === 0) { toast(`${W.item()}已全部派出。`); return; }
+
+    const budget   = mode === 'multi' ? Math.min(MULTI_PRIZES, left) : left;
+    const maxPicks = mode === 'multi' ? MULTI_PRIZES : 1;
+
+    if (!eligible(budget).length) {
+      if (blockedBySize().length) toast(`只剩 ${W.qty(left)}，但抽獎池已沒有合適人數的參加者。`);
+      else toast(state.candidates.length ? 'No one left in the pool. Reset the pool in the host panel.' : 'Please add participants first.');
+      return;
+    }
+
+    const winners = weightedSample(maxPicks, budget);
+    busy = true; updateButtons();
+    sfx.get();
+
+    const specs = buildReels(winners);
+    await animateReels(specs);
+    await sleep(700);
+
+    const entries = commitWinners(winners);
+    showWinners(entries);
+    busy = false; updateButtons();
+  }
+
+  function commitWinners(winners) {
+    const now = new Date().toISOString();
+    const entries = winners.map(w => {
+      const entry = { no: state.history.length + 1, name: w.name, share: w.share, prize: state.settings.prize, time: now };
+      state.history.push(entry);
+      state.prizesUsed += w.share;
+      if (state.settings.removeWinner && !state.drawn.includes(w.id)) state.drawn.push(w.id);
+      return entry;
+    });
+    save();
+    renderHistory();
+    renderNotDrawn();
+    renderStats(true);
+    if (hostOpen()) renderHost();
+    return entries;
+  }
+
+  /* =========================================================
+     WINNER MODAL
+     ========================================================= */
+  const modal = $('#winnerModal');
+  const exportModal = $('#exportModal');
+  const modalOpen = () => modal.classList.contains('open');
+  const anyModalOpen = () => modalOpen() || exportModal.classList.contains('open') || confirmOpen();
+
+  function showWinners(entries) {
+    const grid = $('#winnerGrid');
+    grid.innerHTML = '';
+    grid.className = 'winner-grid ' + (entries.length === 1 ? 'one' : 'many');
+    const usedThisDraw = entries.reduce((s, e) => s + e.share, 0);
+    $('#modalKicker').textContent = entries.length === 1 ? '🎉 Congratulations 🎉' : `🎉 ${entries.length} Winners 🎉`;
+    $('#modalPrize').textContent = state.settings.prize;
+
+    entries.forEach((e, i) => {
+      const card = el('div', 'w-card');
+      card.style.animationDelay = (i * 0.08) + 's';
+      card.appendChild(el('span', 'w-rank', ordinal(e.no) + ' winner'));
+      card.appendChild(document.createTextNode(e.name));
+      if (e.share > 1) {
+        card.appendChild(document.createElement('br'));
+        card.appendChild(el('span', 'w-share', `${e.share} 位 · ${W.qty(e.share)}`));
+      }
+      grid.appendChild(card);
+    });
+
+    const left = $('#modalLeft');
+    left.innerHTML = '';
+    if (limited()) {
+      left.append(`今次用咗 ${W.qty(usedThisDraw)} · 剩餘${W.item()} `);
+      left.appendChild(el('b', '', String(prizesLeft())));
+      left.append(` / ${state.settings.totalPrizes}`);
+    }
+
+    modal.classList.add('open');
+    sfx.fanfare();
+    celebrate(entries.length > 1);
+    setTimeout(() => $('#btnCloseModal').focus(), 50);
+  }
+  function closeModal() {
+    modal.classList.remove('open');
+    renderIdle();
+  }
+
+  /* =========================================================
+     SIDEBAR: HISTORY + NOT DRAWN
+     ========================================================= */
+  function renderHistory() {
+    const list = $('#historyList');
+    list.innerHTML = '';
+    if (!state.history.length) {
+      list.appendChild(el('li', 'empty', 'No winners yet — good luck!'));
+      return;
+    }
+    state.history.forEach(h => {
+      const li = el('li', 'h-item');
+      li.dataset.rank = h.no;
+      li.appendChild(el('div', 'h-rank', ordinal(h.no)));
+      li.appendChild(el('div', 'h-name', h.name));
+      const meta = el('div', 'h-meta');
+      meta.appendChild(el('span', 'h-prize', h.prize));
+      if (h.share > 1) meta.appendChild(el('span', 'h-share', `×${h.share} ${W.counter()}`));
+      meta.appendChild(el('span', '', new Date(h.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })));
+      li.appendChild(meta);
+      list.appendChild(li);
+    });
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function renderNotDrawn() {
+    const box = $('#notDrawnBox');
+    box.style.display = state.settings.showNotDrawn ? '' : 'none';
+    $('#ndTitle').textContent = W.notDrawn();
+    const list = $('#ndList');
+    const rest = notDrawnList();
+    const people = rest.reduce((s, c) => s + c.share, 0);
+    $('#ndCount').textContent = rest.length === people ? `${people} 人` : `${rest.length} 組 · ${people} 人`;
+    list.innerHTML = '';
+    if (!rest.length) {
+      list.appendChild(el('li', 'nd-empty', state.candidates.length ? '全部人都已抽中 🎉' : '—'));
+      return;
+    }
+    rest.forEach(c => {
+      const chip = el('li', 'nd-chip' + (c.weight === 0 ? ' excluded' : ''), c.name);
+      if (c.share > 1) chip.appendChild(el('small', '', `×${c.share}`));
+      list.appendChild(chip);
+    });
+  }
+
+  /* =========================================================
+     EXPORT
+     ========================================================= */
+  function buildRows() {
+    const rows = [['No.', 'Order', 'Name', `${W.item()}數量（${W.counter()}）`, 'Prize / Round', 'Date', 'Time']];
+    state.history.forEach(h => {
+      const d = new Date(h.time);
+      rows.push([h.no, ordinal(h.no), h.name, h.share, h.prize, d.toLocaleDateString(), d.toLocaleTimeString()]);
+    });
+    const totalShares = state.history.reduce((s, h) => s + h.share, 0);
+    rows.push([]);
+    rows.push(['', '', `總共派出${W.item()}`, totalShares]);
+
+    const rest = notDrawnList();
+    rows.push([]);
+    rows.push(['', '', `${W.notDrawn()}（${rest.reduce((s, c) => s + c.share, 0)} 人）`]);
+    rest.forEach((c, i) => rows.push([i + 1, '', c.name, c.share]));
+    return rows;
+  }
+  const safeCell = v => {
+    let s = String(v ?? '');
+    if (/^[=+\-@]/.test(s)) s = "'" + s;
+    return s;
+  };
+  const toCSV = rows => rows.map(r => r.map(v => '"' + safeCell(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const toTSV = rows => rows.map(r => r.map(v => safeCell(v).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\r\n');
+
+  function fileName() {
+    const d = new Date(), p = x => String(x).padStart(2, '0');
+    return `lucky-draw-results-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.csv`;
+  }
+
+  function openExport() {
+    if (!state.history.length && !state.candidates.length) { toast('Nothing to export yet.'); return; }
+    $('#exportText').value = toCSV(buildRows());
+    $('#exportStatus').textContent = '';
+    exportModal.classList.add('open');
+    setTimeout(() => $('#btnDoDownload').focus(), 50);
+  }
+  function closeExport() { exportModal.classList.remove('open'); }
+
+  function downloadCSV() {
+    const csv = '\uFEFF' + toCSV(buildRows());
+    const name = fileName();
+    const status = $('#exportStatus');
+    try {
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      if (window.navigator && typeof window.navigator.msSaveOrOpenBlob === 'function') {
+        window.navigator.msSaveOrOpenBlob(blob, name);
+      } else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        a.rel = 'noopener';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      }
+      status.textContent = `已嘗試下載「${name}」。如果冇檔案出現，請改用「Copy for Excel」。`;
+    } catch (err) {
+      status.textContent = '呢個瀏覽器視窗唔准下載，請改用「Copy for Excel」。';
+    }
+  }
+
+  async function copyForExcel() {
+    const tsv = toTSV(buildRows());
+    const status = $('#exportStatus');
+    try {
+      if (navigator.clipboard && window.isSecureContext !== false) {
+        await navigator.clipboard.writeText(tsv);
+      } else {
+        throw new Error('no clipboard api');
+      }
+      status.textContent = '✅ 已複製！打開 Excel，揀 A1，按 Ctrl + V 貼上。';
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = tsv;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'absolute'; ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+      ta.remove();
+      if (ok) {
+        status.textContent = '✅ 已複製！打開 Excel，揀 A1，按 Ctrl + V 貼上。';
+      } else {
+        const box = $('#exportText');
+        box.focus(); box.select();
+        status.textContent = '未能自動複製：文字已全選，請按 Ctrl + C 複製。';
+      }
+    }
+  }
+
+  /* =========================================================
+     MAIN SCREEN RENDERING
+     ========================================================= */
+  function renderHeader() {
+    $('#eventTitle').textContent = state.settings.title || 'Lucky Draw';
+    document.title = state.settings.title || 'Lucky Draw';
+    $('#prizeLabel').textContent = state.settings.prize || 'Lucky Prize';
+    $('#btnMute').textContent = state.settings.muted ? '🔇' : '🔊';
+  }
+
+  function renderStats(bump) {
+    const statBox = $('#statPrizes');
+    const left = prizesLeft();
+    $('#statPrizesLabel').textContent = '剩餘' + W.item();
+    $('#statPeopleLabel').textContent = W.people();
+    document.querySelectorAll('.unitWord').forEach(n => { n.textContent = W.item(); });
+    if (limited()) {
+      statBox.style.display = '';
+      $('#prizesLeft').textContent = left;
+      $('#prizesTotal').textContent = '/ ' + state.settings.totalPrizes;
+      statBox.classList.toggle('low', left <= 1);
+      if (bump) { statBox.classList.remove('bump'); void statBox.offsetWidth; statBox.classList.add('bump'); }
+    } else {
+      statBox.style.display = 'none';
+    }
+    $('#poolCount').textContent = activePool().reduce((s, c) => s + c.share, 0);
+
+    let note = '';
+    if (limited() && left === 0) note = `🎉 ${W.item()}已全部派出`;
+    else if (limited() && blockedBySize().length) {
+      note = left === 1
+        ? `最後 ${W.qty(1)}：只抽單人參加者`
+        : `剩餘 ${W.qty(left)}：只抽 ${left} 人或以下的參加者`;
+    }
+    $('#stageNote').textContent = note;
+    updateButtons();
+  }
+  function updateButtons() {
+    const none = eligible().length === 0;
+    $('#btnDraw1').disabled = busy || none;
+    $('#btnDraw10').disabled = busy || none;
+  }
+  function renderAll() {
+    renderHeader();
+    renderStats();
+    renderHistory();
+    renderNotDrawn();
+    if (!busy && !modalOpen()) renderIdle();
+    if (hostOpen()) renderHost();
+  }
+
+  /* =========================================================
+     HOST CONTROL PANEL
+     ========================================================= */
+  const host = $('#hostPanel');
+  const hostOpen = () => host.classList.contains('open');
+  const selected = new Set();
+
+  function fillBulk() { $('#bulkInput').value = state.candidates.map(entryToLine).join('\n'); }
+
+  function openHost() {
+    host.classList.add('open');
+    host.setAttribute('aria-hidden', 'false');
+    $('#hostBackdrop').classList.add('open');
+    fillBulk();
+    renderHost();
+  }
+  function closeHost() {
+    host.classList.remove('open');
+    host.setAttribute('aria-hidden', 'true');
+    $('#hostBackdrop').classList.remove('open');
+    if (document.activeElement && host.contains(document.activeElement)) document.activeElement.blur();
+  }
+  const toggleHost = () => (hostOpen() ? closeHost() : openHost());
+
+  function setIfIdle(id, v) { const n = $(id); if (document.activeElement !== n) n.value = v; }
+
+  function renderHost() {
+    renderCandList();
+    renderOdds();
+    renderPrizeBox();
+    setIfIdle('#titleInput', state.settings.title);
+    setIfIdle('#prizeInput', state.settings.prize);
+    setIfIdle('#unitLabelInput', state.settings.unitLabel);
+    setIfIdle('#unitCounterInput', state.settings.unitCounter);
+    setIfIdle('#peopleLabelInput', state.settings.peopleLabel);
+    setIfIdle('#notDrawnLabelInput', state.settings.notDrawnLabel);
+    renderWordPreview();
+    $('#removeToggle').checked = !!state.settings.removeWinner;
+    $('#showNotDrawnToggle').checked = !!state.settings.showNotDrawn;
+    $('#btnClearHistory').textContent = `Clear Winner History (${state.history.length})`;
+  }
+
+  function renderPrizeBox() {
+    setIfIdle('#totalPrizesInput', state.settings.totalPrizes);
+    $('#usedPrizes').textContent = state.prizesUsed;
+    $('#leftPrizes').textContent = limited() ? prizesLeft() : '∞';
+  }
+
+  function renderWordPreview() {
+    const p = $('#wordPreview');
+    p.innerHTML = '';
+    p.append('Preview: 剩餘' + W.item() + ' ');
+    p.appendChild(el('b', '', '7 / 10'));
+    p.append(` · 最後 ${W.qty(1)}：只抽單人參加者 · ${W.people()} 25 · ${W.notDrawn()}`);
+  }
+
+  /* ---- Participants tab ---- */
+  function renderCandList() {
+    const list = $('#candList');
+    const d = drawnSet();
+    list.innerHTML = '';
+    $('#candCount').textContent = state.candidates.length;
+    $('#peopleCount').textContent = state.candidates.reduce((s, c) => s + c.share, 0);
+    if (!state.candidates.length) {
+      list.appendChild(el('li', 'empty', 'The list is empty. Paste names above or add one.'));
+      return;
+    }
+    state.candidates.forEach(c => {
+      const li = el('li', 'cand' + (c.share > 1 ? ' couple' : ''));
+      li.dataset.id = c.id;
+      li.appendChild(el('span', 'nm', c.name));
+
+      const box = el('label', 'share-box');
+      box.appendChild(document.createTextNode(W.item()));
+      const inp = el('input'); inp.type = 'number'; inp.min = '1'; inp.max = String(MAX_SHARE); inp.step = '1';
+      inp.value = c.share; inp.className = 'share-in';
+      inp.setAttribute('aria-label', W.item() + ' for ' + c.name);
+      box.appendChild(inp);
+      li.appendChild(box);
+
+      li.appendChild(el('span', 'pill' + (d.has(c.id) ? ' drawn' : ''), d.has(c.id) ? 'Drawn' : 'In pool'));
+      const del = el('button', 'del', '✕');
+      del.type = 'button'; del.dataset.id = c.id;
+      del.setAttribute('aria-label', 'Delete ' + c.name);
+      li.appendChild(del);
+      list.appendChild(li);
+    });
+  }
+
+  function applyEntries(entries, mode) {
+    const map = new Map();
+    let skipped = 0;
+    entries.forEach(e => { if (map.has(e.name)) skipped++; map.set(e.name, e); });
+    const unique = [...map.values()];
+
+    if (mode === 'replace') {
+      const byName = new Map(state.candidates.map(c => [c.name, c]));
+      state.candidates = unique.map(e => {
+        const old = byName.get(e.name);
+        return old ? { ...old, share: e.share } : { id: uid(), name: e.name, weight: 1, share: e.share };
+      });
+      const ids = new Set(state.candidates.map(c => c.id));
+      state.drawn = state.drawn.filter(id => ids.has(id));
+    } else {
+      const existing = new Set(state.candidates.map(c => c.name));
+      unique.forEach(e => {
+        if (existing.has(e.name)) { skipped++; return; }
+        state.candidates.push({ id: uid(), name: e.name, weight: 1, share: e.share });
+      });
+    }
+    save();
+    renderAll();
+    fillBulk();
+    const couples = state.candidates.filter(c => c.share > 1).length;
+    toast(`List: ${state.candidates.length} entries (${couples} multi-person)` + (skipped ? ` · ${skipped} duplicate${skipped > 1 ? 's' : ''} skipped` : ''));
+  }
+
+  /* ---- Probability tab ---- */
+  function renderOdds() {
+    const list = $('#oddsList');
+    const q = $('#oddsSearch').value.trim().toLowerCase();
+    const pool = activePool();
+    list.innerHTML = '';
+    const poolIds = new Set(pool.map(c => c.id));
+    [...selected].forEach(id => { if (!poolIds.has(id)) selected.delete(id); });
+
+    const shown = pool.filter(c => !q || c.name.toLowerCase().includes(q));
+    if (!shown.length) list.appendChild(el('div', 'empty', pool.length ? 'No matching names.' : 'The pool is empty.'));
+    shown.forEach(c => {
+      const row = el('div', 'odds-row');
+      row.dataset.id = c.id;
+      const cb = el('input'); cb.type = 'checkbox'; cb.className = 'sel-cb'; cb.checked = selected.has(c.id);
+      cb.setAttribute('aria-label', 'Select ' + c.name);
+      const name = el('span', 'odds-name', c.name);
+      if (c.share > 1) name.appendChild(el('small', '', `×${c.share}`));
+      const w = el('input'); w.type = 'number'; w.className = 'w-in'; w.min = '0'; w.max = '100'; w.step = '0.5'; w.value = c.weight;
+      w.setAttribute('aria-label', 'Weight for ' + c.name);
+      const bar = el('div', 'odds-bar'); bar.appendChild(el('i'));
+      row.append(cb, name, w, el('span', 'odds-pct', ''), bar);
+      list.appendChild(row);
+    });
+    updateOdds();
+  }
+
+  function updateOdds() {
+    const pool = eligible();
+    const ok = new Set(pool.map(c => c.id));
+    const total = pool.reduce((s, c) => s + c.weight, 0);
+    const maxW = pool.reduce((m, c) => Math.max(m, c.weight), 0);
+    const byId = new Map(state.candidates.map(c => [c.id, c]));
+    document.querySelectorAll('#oddsList .odds-row').forEach(row => {
+      const c = byId.get(row.dataset.id);
+      if (!c) return;
+      const can = ok.has(c.id);
+      const pct = can && total > 0 ? (c.weight / total) * 100 : 0;
+      row.querySelector('.odds-pct').textContent = pct.toFixed(pct > 0 && pct < 1 ? 2 : 1) + '%';
+      row.querySelector('.odds-bar i').style.width = (can && maxW > 0 ? (c.weight / maxW) * 100 : 0) + '%';
+      row.classList.toggle('zero', !can);
+      row.classList.toggle('sel', selected.has(c.id));
+    });
+    $('#selCount').textContent = selected.size;
+  }
+
+  /* =========================================================
+     TOAST
+     ========================================================= */
+  let toastTimer;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
+  /* =========================================================
+     EVENTS
+     ========================================================= */
+  $('#btnDraw1').addEventListener('click', () => startDraw('single'));
+  $('#btnDraw10').addEventListener('click', () => startDraw('multi'));
+
+  $('#btnCloseModal').addEventListener('click', closeModal);
+  modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+
+  // Export
+  $('#btnExport').addEventListener('click', openExport);
+  $('#btnDoDownload').addEventListener('click', downloadCSV);
+  $('#btnCopyExcel').addEventListener('click', copyForExcel);
+  $('#btnCloseExport').addEventListener('click', closeExport);
+  exportModal.addEventListener('click', e => { if (e.target === exportModal) closeExport(); });
+
+  // Confirm dialog
+  $('#btnConfirmYes').addEventListener('click', () => finishConfirm(true));
+  $('#btnConfirmNo').addEventListener('click', () => finishConfirm(false));
+  confirmModal.addEventListener('click', e => { if (e.target === confirmModal) finishConfirm(false); });
+
+  $('#btnMute').addEventListener('click', () => { state.settings.muted = !state.settings.muted; save(); renderHeader(); });
+  $('#btnFullscreen').addEventListener('click', () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    else document.exitFullscreen?.();
+  });
+
+  $('#secretDot').addEventListener('click', e => { if (e.detail === 3) toggleHost(); });
+  $('#btnCloseHost').addEventListener('click', closeHost);
+  $('#hostBackdrop').addEventListener('click', closeHost);
+
+  document.addEventListener('keydown', e => {
+    if (confirmOpen()) {
+      if (e.key === 'Escape') { e.preventDefault(); finishConfirm(false); }
+      return;   // block all other shortcuts while confirming
+    }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.code === 'KeyH' || e.key.toLowerCase() === 'h')) {
+      e.preventDefault(); toggleHost(); return;
+    }
+    if (e.key === 'Escape') {
+      if (exportModal.classList.contains('open')) closeExport();
+      else if (modalOpen()) closeModal();
+      else if (hostOpen()) closeHost();
+      return;
+    }
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+    if (typing || hostOpen() || exportModal.classList.contains('open')) return;
+    if (e.code === 'Space') { e.preventDefault(); if (modalOpen()) closeModal(); else startDraw('single'); }
+  });
+
+  document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === tab));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === tab.dataset.tab));
+    if (tab.dataset.tab === 'odds') renderOdds();
+  }));
+
+  /* ---- Participants ---- */
+  $('#btnBulkUpdate').addEventListener('click', async () => {
+    const entries = parseEntries($('#bulkInput').value);
+    if (!entries.length) {
+      const r = await askConfirm({ title: '清空名單？', message: '輸入框係空白，按「確定」會清空成個參加者名單。', okText: '清空名單' });
+      if (!r.ok) return;
+    }
+    applyEntries(entries, 'replace');
+  });
+  $('#btnBulkAppend').addEventListener('click', () => {
+    const entries = parseEntries($('#bulkInput').value);
+    if (!entries.length) { toast('Nothing to append.'); return; }
+    applyEntries(entries, 'append');
+  });
+
+  $('#singleName').addEventListener('input', e => { $('#singleShare').value = parseEntry(e.target.value || 'x').share; });
+  function addOne() {
+    const raw = $('#singleName').value.trim();
+    if (!raw) return;
+    const e = parseEntry(raw);
+    const share = clampShare($('#singleShare').value);
+    if (state.candidates.some(c => c.name === e.name)) { toast(`“${e.name}” is already on the list.`); return; }
+    state.candidates.push({ id: uid(), name: e.name, weight: 1, share });
+    $('#singleName').value = ''; $('#singleShare').value = 1;
+    save(); renderAll(); fillBulk();
+    toast(`Added “${e.name}”` + (share > 1 ? ` (${W.qty(share)})` : ''));
+  }
+  $('#btnAddOne').addEventListener('click', addOne);
+  $('#singleName').addEventListener('keydown', e => { if (e.key === 'Enter') addOne(); });
+
+  $('#candList').addEventListener('click', e => {
+    const btn = e.target.closest('.del');
+    if (!btn) return;
+    const id = btn.dataset.id;
+    state.candidates = state.candidates.filter(c => c.id !== id);
+    state.drawn = state.drawn.filter(x => x !== id);
+    selected.delete(id);
+    save(); renderAll(); fillBulk();
+  });
+  $('#candList').addEventListener('change', e => {
+    if (!e.target.classList.contains('share-in')) return;
+    const id = e.target.closest('.cand').dataset.id;
+    const c = state.candidates.find(x => x.id === id);
+    if (!c) return;
+    c.share = clampShare(e.target.value);
+    e.target.value = c.share;
+    e.target.closest('.cand').classList.toggle('couple', c.share > 1);
+    $('#peopleCount').textContent = state.candidates.reduce((s, x) => s + x.share, 0);
+    save(); renderStats(); renderNotDrawn(); fillBulk(); renderOdds();
+    if (!busy && !modalOpen()) renderIdle();
+  });
+  $('#btnClearAll').addEventListener('click', async () => {
+    if (!state.candidates.length) { toast('名單已經係空。'); return; }
+    const r = await askConfirm({
+      title: '清除所有參加者？',
+      message: `會刪除全部 ${state.candidates.length} 個名。\n得獎記錄會保留。`,
+      okText: '全部刪除'
+    });
+    if (!r.ok) return;
+    state.candidates = []; state.drawn = []; selected.clear();
+    save(); renderAll();
+    $('#bulkInput').value = '';
+    toast('已清除所有參加者。');
+  });
+
+  /* ---- Probability ---- */
+  $('#oddsSearch').addEventListener('input', renderOdds);
+  $('#oddsList').addEventListener('input', e => {
+    if (!e.target.classList.contains('w-in') || e.target.value === '') return;
+    const c = state.candidates.find(x => x.id === e.target.closest('.odds-row').dataset.id);
+    if (!c) return;
+    c.weight = clampW(e.target.value);
+    save(); updateOdds(); updateButtons();
+  });
+  $('#oddsList').addEventListener('change', e => {
+    const row = e.target.closest('.odds-row');
+    if (!row) return;
+    const c = state.candidates.find(x => x.id === row.dataset.id);
+    if (!c) return;
+    if (e.target.classList.contains('w-in')) {
+      c.weight = clampW(e.target.value === '' ? 1 : e.target.value);
+      e.target.value = c.weight;
+      save(); updateOdds(); renderStats(); renderNotDrawn();
+    } else if (e.target.classList.contains('sel-cb')) {
+      e.target.checked ? selected.add(c.id) : selected.delete(c.id);
+      updateOdds();
+    }
+  });
+  $('#btnSelAll').addEventListener('click', () => {
+    document.querySelectorAll('#oddsList .odds-row').forEach(r => selected.add(r.dataset.id));
+    renderOdds();
+  });
+  $('#btnSelNone').addEventListener('click', () => { selected.clear(); renderOdds(); });
+  $('#btnApplyWeight').addEventListener('click', () => {
+    if (!selected.size) { toast('Select at least one name first.'); return; }
+    const w = clampW($('#bulkWeight').value);
+    state.candidates.forEach(c => { if (selected.has(c.id)) c.weight = w; });
+    save(); renderOdds(); renderStats(); renderNotDrawn();
+    toast(`Weight ${w} set for ${selected.size} entr${selected.size > 1 ? 'ies' : 'y'}`);
+  });
+  $('#btnResetWeights').addEventListener('click', () => {
+    state.candidates.forEach(c => { c.weight = 1; });
+    save(); renderOdds(); renderStats(); renderNotDrawn();
+    toast('All weights reset to 1 (equal chance).');
+  });
+
+  /* ---- Quota & Settings ---- */
+  $('#totalPrizesInput').addEventListener('change', e => {
+    state.settings.totalPrizes = clampTotal(e.target.value);
+    e.target.value = state.settings.totalPrizes;
+    if (limited() && state.prizesUsed > state.settings.totalPrizes) {
+      toast(`已用 ${state.prizesUsed}，多過新總數。如要開新一輪，請按「Restart count」。`);
+    }
+    save(); renderPrizeBox(); renderStats(); renderOdds();
+    if (!busy && !modalOpen()) renderIdle();
+  });
+  $('#btnResetPrizes').addEventListener('click', () => {
+    state.prizesUsed = 0;
+    save(); renderPrizeBox(); renderStats(true); renderOdds();
+    if (!busy && !modalOpen()) renderIdle();
+    toast('Count restarted.');
+  });
+
+  function bindWord(id, key) {
+    $(id).addEventListener('input', e => {
+      state.settings[key] = e.target.value;
+      save(); renderStats(); renderHistory(); renderNotDrawn(); renderWordPreview();
+      document.querySelectorAll('#candList .share-box').forEach(b => { b.firstChild.textContent = W.item(); });
+      if (!busy && !modalOpen()) renderIdle();
+    });
+  }
+  bindWord('#unitLabelInput', 'unitLabel');
+  bindWord('#unitCounterInput', 'unitCounter');
+  bindWord('#peopleLabelInput', 'peopleLabel');
+  bindWord('#notDrawnLabelInput', 'notDrawnLabel');
+  $('#btnPresetQuota').addEventListener('click', () => {
+    state.settings.unitLabel = '名額';
+    state.settings.unitCounter = '個';
+    save(); renderAll(); renderHost();
+    toast('Wording set to 名額 / 個');
+  });
+  $('#showNotDrawnToggle').addEventListener('change', e => {
+    state.settings.showNotDrawn = e.target.checked;
+    save(); renderNotDrawn();
+  });
+
+  $('#titleInput').addEventListener('input', e => { state.settings.title = e.target.value; save(); renderHeader(); });
+  $('#prizeInput').addEventListener('input', e => { state.settings.prize = e.target.value; save(); renderHeader(); });
+  $('#removeToggle').addEventListener('change', e => { state.settings.removeWinner = e.target.checked; save(); });
+  $('#btnResetPool').addEventListener('click', () => {
+    state.drawn = [];
+    save(); renderAll();
+    toast('Pool reset — all participants are back in.');
+  });
+
+  /* Clear Winner History — FIXED (uses in-app dialog, gives feedback even when empty) */
+  $('#btnClearHistory').addEventListener('click', async () => {
+    if (!state.history.length) { toast('得獎記錄已經係空。'); return; }
+    const r = await askConfirm({
+      title: '清除得獎記錄？',
+      message: `會刪除 ${state.history.length} 條得獎記錄。\n建議先「Export CSV」備份。`,
+      okText: '清除記錄',
+      extraLabel: `同時重設：中獎者放返入抽獎池，「剩餘${W.item()}」重新計數（開新一輪用）`,
+      extraDefault: true
+    });
+    if (!r.ok) return;
+    state.history = [];
+    if (r.extra) { state.drawn = []; state.prizesUsed = 0; }
+    save(); renderAll();
+    toast(r.extra ? '已清除記錄，並重設抽獎池同計數。' : '已清除得獎記錄。');
+  });
+
+  $('#btnFactory').addEventListener('click', async () => {
+    const r = await askConfirm({
+      title: '全部重設？',
+      message: '會清除參加者、權重、名額設定、字眼設定同得獎記錄，回到預設狀態。\n呢個動作冇得還原。',
+      okText: '全部重設'
+    });
+    if (!r.ok) return;
+    localStorage.removeItem(STORE_KEY);
+    state = defaultState();
+    selected.clear();
+    save(); renderAll(); fillBulk(); renderHost();
+    toast('Everything has been reset.');
+  });
+
+  window.addEventListener('storage', e => {
+    if (e.key === STORE_KEY && !busy) { state = load(); renderAll(); }
+  });
+
+  /* =========================================================
+     INIT
+     ========================================================= */
+  renderAll();
+})();
+</script>
+</body>
+</html>
