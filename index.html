@@ -2,7 +2,11 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#07070f" />
 <title>Lucky Draw</title>
 
 <!-- Fonts: Outfit (Latin) + Noto Sans TC (Traditional Chinese names) -->
@@ -32,7 +36,7 @@
   --glass-2: rgba(255, 255, 255, .09);
   --border: rgba(255, 255, 255, .12);
   --radius: 18px;
-  --font: 'Outfit', 'Noto Sans TC', system-ui, -apple-system, 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+  --font: 'Outfit', 'Noto Sans TC', system-ui, -apple-system, 'Segoe UI', 'Microsoft JhengHei', 'PingFang HK', sans-serif;
 }
 html, body { height: 100%; }
 body {
@@ -45,6 +49,7 @@ body {
     var(--bg);
   overflow-x: hidden;
   min-height: 100vh;
+  -webkit-text-size-adjust: 100%;
 }
 body::before {
   content: "";
@@ -55,7 +60,7 @@ body::before {
           mask-image: radial-gradient(ellipse at center, #000 30%, transparent 80%);
   animation: twinkle 5s ease-in-out infinite alternate;
 }
-button { font-family: inherit; }
+button { font-family: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
 /* =========================================================
    2. LAYOUT
@@ -65,9 +70,11 @@ button { font-family: inherit; }
   display: flex; flex-direction: column;
   min-height: 100vh;
   padding: clamp(10px, 2vw, 24px);
+  padding-top: max(clamp(10px, 2vw, 24px), env(safe-area-inset-top));
   gap: clamp(10px, 1.6vw, 20px);
 }
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* topbar sits above the stage so the ⋯ menu is never covered */
+.topbar { position: relative; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .brand-badge {
   flex-shrink: 0; width: 44px; height: 44px; border-radius: 12px;
@@ -83,7 +90,7 @@ h1 {
   animation: shine 6s linear infinite;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.top-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.top-actions { display: flex; gap: 8px; flex-shrink: 0; align-items: center; }
 .icon-btn {
   width: 44px; height: 44px; border-radius: 12px;
   border: 1px solid var(--border); background: var(--glass); color: var(--text);
@@ -92,13 +99,27 @@ h1 {
   transition: background .2s, transform .15s;
 }
 .icon-btn:hover { background: var(--glass-2); transform: translateY(-1px); }
+.icon-btn.lang { font-size: 15px; font-weight: 800; letter-spacing: .5px; }
+.icon-btn.dots { font-size: 22px; line-height: 1; padding-bottom: 6px; }
+.icon-btn[aria-expanded="true"] { background: var(--glass-2); border-color: rgba(247, 201, 72, .5); }
 
-.secret-dot {
-  position: fixed; top: 6px; left: 6px; z-index: 5;
-  width: 14px; height: 14px; border-radius: 50%;
-  background: rgba(255, 255, 255, .05);
-  cursor: default; user-select: none;
+/* ⋯ dropdown menu */
+.menu-wrap { position: relative; }
+.menu {
+  position: absolute; right: 0; top: calc(100% + 8px);
+  min-width: 220px; padding: 6px; border-radius: 14px;
+  background: rgba(20, 18, 42, .98); border: 1px solid var(--border);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .5);
+  animation: fade .15s;
 }
+.menu[hidden] { display: none; }
+.menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 13px 14px; border: none; border-radius: 10px;
+  background: transparent; color: var(--text); text-align: left;
+  font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.menu-item:hover, .menu-item:focus-visible { background: var(--glass-2); outline: none; }
 
 .layout {
   flex: 1; min-height: 0;
@@ -235,6 +256,7 @@ textarea, input[type=text], input[type=number], input[type=search] {
   transition: border-color .2s, box-shadow .2s;
 }
 textarea:focus, input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(247, 201, 72, .15); }
+input:disabled { opacity: .45; }
 textarea { min-height: 160px; resize: vertical; font-size: 14px; line-height: 1.5; }
 input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--gold); cursor: pointer; }
 
@@ -252,8 +274,8 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--gold); cur
   animation: slideIn .4s ease-out;
 }
 .h-rank {
-  grid-row: span 2; min-width: 46px; height: 46px; border-radius: 10px;
-  display: grid; place-items: center; font-weight: 800; font-size: 14px;
+  grid-row: span 2; min-width: 46px; height: 46px; padding: 0 6px; border-radius: 10px;
+  display: grid; place-items: center; font-weight: 800; font-size: 14px; white-space: nowrap;
   background: rgba(139, 92, 255, .2); color: #cbb8ff;
 }
 .h-item[data-rank="1"] .h-rank { background: linear-gradient(135deg, var(--gold-2), var(--gold)); color: #2a1700; }
@@ -323,14 +345,12 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--gold); cur
 .modal-left { color: var(--muted); margin-bottom: 22px; font-size: clamp(14px, 1.4vw, 18px); }
 .modal-left b { color: var(--gold); }
 
-/* Export modal */
 .export-card { width: min(720px, 100%); text-align: left; padding: clamp(18px, 3vw, 32px); animation: fade .25s; }
 .export-card h2 { font-size: 20px; margin-bottom: 6px; }
 .export-card textarea { min-height: 220px; font-family: Consolas, 'Courier New', monospace; font-size: 12.5px; white-space: pre; margin: 12px 0; }
 .export-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .export-status { margin-top: 10px; font-size: 13px; color: var(--gold-2); min-height: 1.2em; }
 
-/* NEW: in-app confirm dialog (replaces browser confirm(), which preview windows block) */
 #confirmModal { z-index: 3500; }
 .confirm-card {
   width: min(460px, 100%); text-align: left; padding: clamp(18px, 3vw, 28px);
@@ -355,6 +375,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--gold); cur
   background: rgba(14, 13, 30, .97); border-left: 1px solid var(--border);
   -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   transform: translateX(105%); transition: transform .3s cubic-bezier(.2, .8, .2, 1);
+  padding-top: env(safe-area-inset-top);
 }
 .drawer.open { transform: none; }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
@@ -366,7 +387,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--gold); cur
   border: 1px solid transparent; border-bottom: none; border-radius: 10px 10px 0 0;
 }
 .tab.active { color: var(--text); background: var(--glass-2); border-color: var(--border); }
-.tab-body { flex: 1; overflow-y: auto; padding: 18px 20px 40px; border-top: 1px solid var(--border); }
+.tab-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 18px 20px calc(40px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
 .tab-pane { display: none; }
 .tab-pane.active { display: block; }
 .section { margin-bottom: 22px; }
@@ -409,7 +430,6 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--gold); cur
 .odds-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--neon), var(--gold)); transition: width .25s; }
 
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, .04); cursor: pointer; }
-.switch + .switch { margin-top: 8px; }
 .switch input { position: absolute; opacity: 0; pointer-events: none; }
 .track { position: relative; flex-shrink: 0; width: 46px; height: 26px; border-radius: 999px; background: rgba(255, 255, 255, .15); transition: background .2s; }
 .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; }
@@ -422,7 +442,7 @@ label.field { display: block; font-size: 13px; color: var(--muted); margin-botto
 kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6px; background: rgba(255, 255, 255, .1); border: 1px solid var(--border); }
 
 .toast {
-  position: fixed; left: 50%; bottom: 24px; z-index: 4000;
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 4000;
   transform: translate(-50%, 30px); opacity: 0; pointer-events: none;
   padding: 12px 18px; border-radius: 12px; max-width: 90vw; text-align: center;
   background: rgba(20, 18, 40, .96); border: 1px solid var(--border);
@@ -459,6 +479,11 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   .odds-row { grid-template-columns: auto minmax(0, 1fr) 70px 56px; }
   .cand { flex-wrap: wrap; }
   .grid2 { grid-template-columns: 1fr; }
+  .top-actions { gap: 6px; }
+  .icon-btn { width: 40px; height: 40px; }
+  .brand-badge { width: 40px; height: 40px; }
+  /* iPhone zooms in on inputs smaller than 16px — prevent that */
+  textarea, input[type=text], input[type=number], input[type=search] { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .strip.idle-roll, h1, body::before { animation: none; }
@@ -467,8 +492,6 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
 </head>
 
 <body>
-<div class="secret-dot" id="secretDot" aria-hidden="true"></div>
-
 <div class="app">
   <!-- ===== Header ===== -->
   <header class="topbar">
@@ -476,41 +499,49 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
       <div class="brand-badge" aria-hidden="true">★</div>
       <h1 id="eventTitle">Lucky Draw</h1>
     </div>
+    <!-- Order (left → right): language · sound · full screen · ⋯ menu -->
     <div class="top-actions">
-      <button class="icon-btn" id="btnMute" type="button" aria-label="Toggle sound">🔊</button>
-      <button class="icon-btn" id="btnFullscreen" type="button" aria-label="Toggle full screen">⛶</button>
+      <button class="icon-btn lang" id="btnLang" type="button" data-i18n-aria="langAria">EN</button>
+      <button class="icon-btn" id="btnMute" type="button" data-i18n-aria="muteAria">🔊</button>
+      <button class="icon-btn" id="btnFullscreen" type="button" data-i18n-aria="fsAria">⛶</button>
+      <div class="menu-wrap">
+        <button class="icon-btn dots" id="btnMenu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" data-i18n-aria="menuAria">⋯</button>
+        <div class="menu" id="moreMenu" role="menu" hidden>
+          <button class="menu-item" id="menuHost" type="button" role="menuitem" data-i18n="menuHost">⚙ 主持人控制台</button>
+        </div>
+      </div>
     </div>
   </header>
 
   <main class="layout">
     <!-- ===== Stage ===== -->
-    <section class="stage glass" aria-label="Draw stage">
+    <section class="stage glass" data-i18n-aria="stageAria">
       <div class="stage-head">
         <div class="prize-label" id="prizeLabel">Lucky Prize</div>
         <div class="stage-stats">
-          <div class="stat prizes" id="statPrizes"><span id="statPrizesLabel">剩餘獎品</span> <b id="prizesLeft">10</b><span id="prizesTotal">/ 10</span></div>
-          <div class="stat"><span id="statPeopleLabel">參加者</span> <b id="poolCount">0</b></div>
+          <div class="stat prizes" id="statPrizes"><span id="statPrizesLabel"></span> <b id="prizesLeft">10</b><span id="prizesTotal">/ 10</span></div>
+          <div class="stat"><span id="statPeopleLabel"></span> <b id="poolCount">0</b></div>
         </div>
         <div class="stage-note" id="stageNote" aria-live="polite"></div>
       </div>
       <div class="reels single" id="reels"></div>
       <div class="controls">
-        <button class="btn btn-gold big" id="btnDraw1" type="button">🎯 Draw ×1</button>
-        <button class="btn btn-neon big" id="btnDraw10" type="button">✨ Draw ×10</button>
+        <button class="btn btn-gold big" id="btnDraw1" type="button" data-i18n="draw1">🎯 抽一次</button>
+        <button class="btn btn-neon big" id="btnDraw10" type="button" data-i18n="draw10">✨ 抽十次</button>
       </div>
     </section>
 
     <!-- ===== Sidebar: winners + not drawn ===== -->
-    <aside class="history glass" aria-label="Winner history">
+    <aside class="history glass" data-i18n-aria="winners">
       <div class="history-head">
-        <h2>🏆 Winners</h2>
-        <button class="btn small" id="btnExport" type="button">⬇ Export CSV</button>
+        <h2 data-i18n="winners">🏆 得獎者</h2>
+        <button class="btn small" id="btnExport" type="button" data-i18n="export">⬇ 匯出 CSV</button>
       </div>
       <ol class="history-list" id="historyList"></ol>
 
       <div class="not-drawn" id="notDrawnBox">
         <div class="nd-head">
-          <h3 id="ndTitle">未抽中</h3>
+          <h3 id="ndTitle"></h3>
           <span class="nd-count" id="ndCount">0</span>
         </div>
         <ul class="nd-list" id="ndList"></ul>
@@ -522,90 +553,85 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
 <!-- ===== Winner modal ===== -->
 <div class="modal" id="winnerModal" role="dialog" aria-modal="true" aria-labelledby="modalKicker">
   <div class="modal-card">
-    <div class="modal-kicker" id="modalKicker">Congratulations</div>
+    <div class="modal-kicker" id="modalKicker"></div>
     <div class="modal-prize" id="modalPrize"></div>
     <div class="winner-grid" id="winnerGrid" aria-live="polite"></div>
     <div class="modal-left" id="modalLeft"></div>
-    <button class="btn btn-gold big" id="btnCloseModal" type="button">Continue</button>
+    <button class="btn btn-gold big" id="btnCloseModal" type="button" data-i18n="cont">繼續</button>
   </div>
 </div>
 
 <!-- ===== Export modal ===== -->
 <div class="modal" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
   <div class="modal-card export-card">
-    <h2 id="exportTitle">⬇ Export results</h2>
-    <p class="hint">If “Download” does nothing (some previews / embedded viewers block downloads), use “Copy for Excel” and paste into a blank Excel sheet.</p>
-    <textarea id="exportText" readonly aria-label="CSV content"></textarea>
+    <h2 id="exportTitle" data-i18n="exportTitle">⬇ 匯出結果</h2>
+    <p class="hint" data-i18n="exportHint"></p>
+    <textarea id="exportText" readonly data-i18n-aria="exportAria"></textarea>
     <div class="export-actions">
-      <button class="btn btn-gold" id="btnDoDownload" type="button">⬇ Download .csv</button>
-      <button class="btn" id="btnCopyExcel" type="button">📋 Copy for Excel</button>
-      <button class="btn" id="btnCloseExport" type="button">Close</button>
+      <button class="btn btn-gold" id="btnDoDownload" type="button" data-i18n="dl">⬇ 下載 .csv</button>
+      <button class="btn" id="btnCopyExcel" type="button" data-i18n="copyXl">📋 複製去 Excel</button>
+      <button class="btn" id="btnCloseExport" type="button" data-i18n="close">關閉</button>
     </div>
     <div class="export-status" id="exportStatus" aria-live="polite"></div>
   </div>
 </div>
 
-<!-- ===== NEW: In-app confirm dialog ===== -->
+<!-- ===== In-app confirm dialog ===== -->
 <div class="modal" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMsg">
   <div class="modal-card confirm-card">
-    <h2 id="confirmTitle">確認</h2>
+    <h2 id="confirmTitle"></h2>
     <p id="confirmMsg"></p>
     <label class="confirm-extra" id="confirmExtraWrap">
       <input type="checkbox" id="confirmExtra" />
       <span id="confirmExtraLabel"></span>
     </label>
     <div class="confirm-actions">
-      <button class="btn" id="btnConfirmNo" type="button">取消</button>
-      <button class="btn btn-danger-solid" id="btnConfirmYes" type="button">確定</button>
+      <button class="btn" id="btnConfirmNo" type="button"></button>
+      <button class="btn btn-danger-solid" id="btnConfirmYes" type="button"></button>
     </div>
   </div>
 </div>
 
 <!-- ===== Host Control Panel ===== -->
 <div class="drawer-backdrop" id="hostBackdrop"></div>
-<aside class="drawer" id="hostPanel" aria-hidden="true" aria-label="Host control panel">
+<aside class="drawer" id="hostPanel" aria-hidden="true" data-i18n-aria="hostTitle">
   <div class="drawer-head">
-    <h2>⚙ Host Control Panel</h2>
-    <button class="icon-btn" id="btnCloseHost" type="button" aria-label="Close host panel">✕</button>
+    <h2 data-i18n="hostTitle">⚙ 主持人控制台</h2>
+    <button class="icon-btn" id="btnCloseHost" type="button" data-i18n-aria="close">✕</button>
   </div>
   <div class="tabs" role="tablist">
-    <button class="tab active" data-tab="cands" type="button" role="tab">Participants</button>
-    <button class="tab" data-tab="odds" type="button" role="tab">Probability</button>
-    <button class="tab" data-tab="settings" type="button" role="tab">Quota &amp; Settings</button>
+    <button class="tab active" data-tab="cands" type="button" role="tab" data-i18n="tabCands">參加者</button>
+    <button class="tab" data-tab="odds" type="button" role="tab" data-i18n="tabOdds">中獎機率</button>
+    <button class="tab" data-tab="settings" type="button" role="tab" data-i18n="tabSettings">名額及設定</button>
   </div>
 
   <div class="tab-body">
     <!-- ---- Participants ---- -->
     <div class="tab-pane active" data-pane="cands">
       <div class="section">
-        <h3>Bulk input</h3>
-        <textarea id="bulkInput" placeholder="陳大文&#10;張生、張太&#10;李小明 *3"></textarea>
+        <h3 data-i18n="bulkH"></h3>
+        <textarea id="bulkInput" data-i18n-ph="bulkPh"></textarea>
         <div class="row" style="margin-top:8px">
-          <button class="btn btn-gold small" id="btnBulkUpdate" type="button">Update List</button>
-          <button class="btn small" id="btnBulkAppend" type="button">Append to List</button>
+          <button class="btn btn-gold small" id="btnBulkUpdate" type="button" data-i18n="btnUpdate"></button>
+          <button class="btn small" id="btnBulkAppend" type="button" data-i18n="btnAppend"></button>
         </div>
-        <p class="hint">
-          One entry per line (commas also split entries).<br>
-          <b>Couples / families:</b> put them on one line joined with <code>、</code> or <code>&amp;</code>, e.g. <code>張生、張太</code> → automatically takes <b>2</b>.<br>
-          Or set the number yourself with <code>*N</code>, e.g. <code>李家 *3</code>.<br>
-          “Update List” keeps the weight, count and drawn status of names that already exist.
-        </p>
+        <p class="hint" data-i18n-html="bulkHint"></p>
       </div>
 
       <div class="section">
-        <h3>Add a single entry</h3>
+        <h3 data-i18n="addH"></h3>
         <div class="row">
-          <input type="text" id="singleName" placeholder="Name (e.g. 張生、張太)" maxlength="60" />
-          <input type="number" id="singleShare" value="1" min="1" max="10" step="1" style="max-width:80px;flex:0 0 80px" aria-label="Count this entry takes" title="How many this entry takes" />
-          <button class="btn small" id="btnAddOne" type="button">Add</button>
+          <input type="text" id="singleName" maxlength="60" data-i18n-ph="singlePh" />
+          <input type="number" id="singleShare" value="1" min="1" max="10" step="1" style="max-width:80px;flex:0 0 80px" data-i18n-aria="shareAria" />
+          <button class="btn small" id="btnAddOne" type="button" data-i18n="btnAdd"></button>
         </div>
-        <p class="hint">The number box = how many <span class="unitWord">獎品</span> this entry takes when drawn (couple = 2).</p>
+        <p class="hint" id="addHint"></p>
       </div>
 
       <div class="section">
         <div class="row between">
-          <h3>Entries (<span id="candCount">0</span>) · People (<span id="peopleCount">0</span>)</h3>
-          <button class="btn btn-danger small" id="btnClearAll" type="button">Clear All</button>
+          <h3 id="candHead"></h3>
+          <button class="btn btn-danger small" id="btnClearAll" type="button" data-i18n="btnClearAll"></button>
         </div>
         <ul class="cand-list" id="candList"></ul>
       </div>
@@ -614,19 +640,19 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     <!-- ---- Probability ---- -->
     <div class="tab-pane" data-pane="odds">
       <div class="section">
-        <h3>Probability weights</h3>
-        <p class="hint">Weight 1 = normal chance · 2 = double · 0.5 = half · 0 = excluded (stays on the list). For a fair draw, keep couples at weight 1. The % shows the chance for the next single draw; entries that can't fit the remaining quota show 0%.</p>
+        <h3 data-i18n="oddsH"></h3>
+        <p class="hint" data-i18n="oddsHint"></p>
       </div>
-      <div class="row"><input type="search" id="oddsSearch" placeholder="Search name…" /></div>
+      <div class="row"><input type="search" id="oddsSearch" data-i18n-ph="oddsSearchPh" /></div>
       <div class="row">
-        <button class="btn small" id="btnSelAll" type="button">Select all shown</button>
-        <button class="btn small" id="btnSelNone" type="button">Clear selection</button>
-        <span class="hint" style="margin:0">Selected: <b id="selCount">0</b></span>
+        <button class="btn small" id="btnSelAll" type="button" data-i18n="selAll"></button>
+        <button class="btn small" id="btnSelNone" type="button" data-i18n="selNone"></button>
+        <span class="hint" style="margin:0"><span data-i18n="selected"></span> <b id="selCount">0</b></span>
       </div>
       <div class="row">
-        <input type="number" id="bulkWeight" value="2" min="0" max="100" step="0.5" aria-label="Weight for selected" />
-        <button class="btn btn-gold small" id="btnApplyWeight" type="button">Set weight for selected</button>
-        <button class="btn small" id="btnResetWeights" type="button">Reset all to 1</button>
+        <input type="number" id="bulkWeight" value="2" min="0" max="100" step="0.5" data-i18n-aria="bulkWeightAria" />
+        <button class="btn btn-gold small" id="btnApplyWeight" type="button" data-i18n="applyW"></button>
+        <button class="btn small" id="btnResetWeights" type="button" data-i18n="resetW"></button>
       </div>
       <div class="odds-list" id="oddsList"></div>
     </div>
@@ -634,60 +660,56 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     <!-- ---- Quota & Settings ---- -->
     <div class="tab-pane" data-pane="settings">
       <div class="section">
-        <h3>Quota (獎品 / 名額)</h3>
+        <h3 data-i18n="quotaH"></h3>
         <div class="prize-box">
-          <label class="field" for="totalPrizesInput">Total for this round (0 = no limit)</label>
+          <label class="field" for="totalPrizesInput" data-i18n="totalLabel"></label>
           <div class="row">
             <input type="number" id="totalPrizesInput" min="0" max="9999" step="1" style="max-width:120px" />
-            <span>Used: <span class="big-num" id="usedPrizes">0</span> · Left: <span class="big-num" id="leftPrizes">0</span></span>
+            <span><span data-i18n="used"></span> <span class="big-num" id="usedPrizes">0</span> · <span data-i18n="left"></span> <span class="big-num" id="leftPrizes">0</span></span>
           </div>
           <div class="row">
-            <button class="btn small" id="btnResetPrizes" type="button">↺ Restart count</button>
+            <button class="btn small" id="btnResetPrizes" type="button" data-i18n="restart"></button>
           </div>
-          <p class="hint">
-            Each winner uses as many as their entry's number (couple = 2).<br>
-            When only 1 is left, entries needing 2+ are skipped automatically, and the screen shows a short note.<br>
-            <b>Draw ×10</b> keeps drawing until 10 are used (or the quota runs out), so it may show fewer than 10 cards if couples are drawn.<br>
-            New round: change the label / total, then click “Restart count”.
-          </p>
+          <p class="hint" data-i18n-html="quotaHint"></p>
         </div>
       </div>
 
       <div class="section">
-        <h3>Wording on screen</h3>
+        <h3 data-i18n="wordsH"></h3>
         <div class="grid2">
           <div>
-            <label class="field" for="unitLabelInput">Item word (e.g. 獎品 / 名額 / 禮物包)</label>
-            <input type="text" id="unitLabelInput" maxlength="12" />
+            <label class="field" for="unitLabelInput" data-i18n="lblItem"></label>
+            <input type="text" id="unitLabelInput" maxlength="16" />
           </div>
           <div>
-            <label class="field" for="unitCounterInput">Measure word (e.g. 份 / 個 / 位)</label>
+            <label class="field" for="unitCounterInput" data-i18n="lblCounter"></label>
             <input type="text" id="unitCounterInput" maxlength="4" />
           </div>
           <div>
-            <label class="field" for="peopleLabelInput">People counter label</label>
-            <input type="text" id="peopleLabelInput" maxlength="12" />
+            <label class="field" for="peopleLabelInput" data-i18n="lblPeople"></label>
+            <input type="text" id="peopleLabelInput" maxlength="16" />
           </div>
           <div>
-            <label class="field" for="notDrawnLabelInput">Not-drawn box title</label>
-            <input type="text" id="notDrawnLabelInput" maxlength="12" />
+            <label class="field" for="notDrawnLabelInput" data-i18n="lblNotDrawn"></label>
+            <input type="text" id="notDrawnLabelInput" maxlength="16" />
           </div>
         </div>
         <div class="row" style="margin-top:8px">
-          <button class="btn small" id="btnPresetQuota" type="button">Preset: 名額 / 個</button>
+          <button class="btn small" id="btnPresetQuota" type="button" data-i18n="preset"></button>
         </div>
+        <p class="hint" data-i18n="wordsHint"></p>
         <div class="preview" id="wordPreview"></div>
       </div>
 
       <div class="section">
-        <h3>Display</h3>
-        <label class="field" for="titleInput">Event title</label>
+        <h3 data-i18n="displayH"></h3>
+        <label class="field" for="titleInput" data-i18n="lblTitle"></label>
         <input type="text" id="titleInput" maxlength="60" />
-        <label class="field" for="prizeInput" style="margin-top:12px">Current prize / round label (saved with each winner)</label>
+        <label class="field" for="prizeInput" style="margin-top:12px" data-i18n="lblPrize"></label>
         <input type="text" id="prizeInput" maxlength="60" />
         <div style="margin-top:12px">
           <label class="switch">
-            <span>Show “not drawn” box on main screen</span>
+            <span data-i18n="showNd"></span>
             <input type="checkbox" id="showNotDrawnToggle" />
             <span class="track"></span>
           </label>
@@ -695,31 +717,30 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
       </div>
 
       <div class="section">
-        <h3>Draw rules</h3>
+        <h3 data-i18n="rulesH"></h3>
         <label class="switch">
-          <span>Remove winner from pool after drawing<br><small class="hint">No repeat winners</small></span>
+          <span><span data-i18n="removeT"></span><br><small class="hint" data-i18n="removeSub"></small></span>
           <input type="checkbox" id="removeToggle" />
           <span class="track"></span>
         </label>
         <div class="row" style="margin-top:10px">
-          <button class="btn small" id="btnResetPool" type="button">↺ Reset Pool</button>
+          <button class="btn small" id="btnResetPool" type="button" data-i18n="resetPool"></button>
         </div>
-        <p class="hint">Reset Pool puts every drawn participant back. History and quota count are kept.</p>
+        <p class="hint" data-i18n="rulesHint"></p>
       </div>
 
       <div class="section">
-        <h3>Data</h3>
+        <h3 data-i18n="dataH"></h3>
         <div class="row">
-          <button class="btn btn-danger small" id="btnClearHistory" type="button">Clear Winner History</button>
-          <button class="btn btn-danger small" id="btnFactory" type="button">Reset Everything</button>
+          <button class="btn btn-danger small" id="btnClearHistory" type="button"></button>
+          <button class="btn btn-danger small" id="btnFactory" type="button" data-i18n="factory"></button>
         </div>
-        <p class="hint">Everything is saved automatically in this browser (localStorage).</p>
+        <p class="hint" data-i18n="dataHint"></p>
       </div>
 
       <div class="section">
-        <h3>Shortcuts</h3>
-        <p class="hint"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>H</kbd> or triple-click the top-left corner: open/close this panel<br>
-        <kbd>Space</kbd>: Draw ×1 · <kbd>Esc</kbd>: close windows</p>
+        <h3 data-i18n="shortH"></h3>
+        <p class="hint" data-i18n-html="shortHint"></p>
       </div>
     </div>
   </div>
@@ -742,6 +763,211 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     'Alice Wong', 'Bob Chan', 'Carmen Lee', 'David Lam', 'Emily Ho', 'Frankie Ng', 'Grace Yip', 'Henry Tse'
   ];
 
+  /* Default on-screen wording, stored separately per language */
+  const DEFAULT_WORDS = {
+    zh: { item: '獎品', counter: '份', people: '參加者', notDrawn: '未抽中' },
+    en: { item: 'prize', counter: '',  people: 'Participants', notDrawn: 'Not drawn yet' }
+  };
+  const PRESET_WORDS = {
+    zh: { item: '名額', counter: '個' },
+    en: { item: 'place', counter: '' }
+  };
+
+  /* =========================================================
+     TRANSLATIONS (中文 / English)
+     Values are strings or functions (for text with numbers).
+     ========================================================= */
+  /*I18N-START*/
+  const I18N = {
+    zh: {
+      langBtn: 'EN', langAria: 'Switch to English',
+      muteAria: '開／關聲音', fsAria: '全螢幕', menuAria: '更多選項',
+      menuHost: '⚙ 主持人控制台',
+      stageAria: '抽獎台',
+      draw1: '🎯 抽一次', draw10: '✨ 抽十次',
+      winners: '🏆 得獎者', export: '⬇ 匯出 CSV',
+      noWinners: '暫時未有得獎者，祝大家好運！',
+      noParticipants: '未有參加者', poolEmpty: '抽獎池已空',
+      allGiven: W => `🎉 ${W.item()}已全部派出`,
+      leftLabel: W => `剩餘${W.item()}`,
+      ndCount: (g, p) => g === p ? `${p} 人` : `${g} 組 · ${p} 人`,
+      ndAllWon: '全部人都已抽中 🎉',
+      noteLast: W => `最後 ${W.qty(1)}：只抽單人參加者`,
+      noteFit: (W, left) => `剩餘 ${W.qty(left)}：只抽 ${left} 人或以下的參加者`,
+      kickerOne: '🎉 恭喜 🎉', kickerMany: n => `🎉 ${n} 位得獎者 🎉`,
+      rank: n => `第 ${n} 位得獎者`, rankShort: n => `第${n}位`,
+      shareTag: (s, q) => `${s} 位 · ${q}`,
+      histShare: (s, W) => `×${s} ${W.counter()}`,
+      usedLine: (q, W) => `今次用咗 ${q} · 剩餘${W.item()} `,
+      cont: '繼續',
+      exportTitle: '⬇ 匯出結果',
+      exportHint: '如果「下載」冇反應（部分預覽視窗會封鎖下載），請用「複製去 Excel」，再貼去空白 Excel 工作表。',
+      exportAria: 'CSV 內容', dl: '⬇ 下載 .csv', copyXl: '📋 複製去 Excel', close: '關閉',
+      dlTried: n => `已嘗試下載「${n}」。如果冇檔案出現，請改用「複製去 Excel」。`,
+      dlBlocked: '呢個瀏覽器視窗唔准下載，請改用「複製去 Excel」。',
+      copied: '✅ 已複製！打開 Excel，揀 A1，再貼上。',
+      copyManual: '未能自動複製：文字已全選，請手動複製。',
+      csvHead: W => ['編號', '次序', '姓名', `${W.item()}數量`, '獎品／輪次', '日期', '時間'],
+      csvTotal: W => `總共派出${W.item()}`,
+      csvNotDrawn: (W, p) => `${W.notDrawn()}（${p} 人）`,
+      toastAllGiven: W => `${W.item()}已全部派出。`,
+      toastNoFit: (W, left) => `只剩 ${W.qty(left)}，但抽獎池已沒有合適人數的參加者。`,
+      toastPoolEmpty: '抽獎池已冇人，請喺主持人控制台重設抽獎池。',
+      toastAddFirst: '請先加入參加者。',
+      toastNothingExport: '暫時冇嘢可以匯出。',
+      toastList: (n, c, s) => `名單：${n} 組（${c} 組多人）` + (s ? ` · 略過 ${s} 個重複` : ''),
+      toastNothingAppend: '冇名可以加入。',
+      toastAlready: n => `「${n}」已經喺名單。`,
+      toastAdded: (n, q) => `已加入「${n}」` + (q ? `（${q}）` : ''),
+      toastListEmpty: '名單已經係空。',
+      toastClearedAll: '已清除所有參加者。',
+      toastSelectFirst: '請先揀至少一個名。',
+      toastWeightSet: (w, n) => `已將 ${n} 組設為權重 ${w}`,
+      toastWeightsReset: '所有權重已重設為 1（機會均等）。',
+      toastOverTotal: u => `已用 ${u}，多過新總數。如要開新一輪，請按「重新計數」。`,
+      toastCountRestarted: '已重新計數。',
+      toastPreset: '字眼已改為「名額／個」',
+      toastPoolReset: '已重設抽獎池，所有人返回抽獎池。',
+      toastHistEmpty: '得獎記錄已經係空。',
+      toastHistCleared: '已清除得獎記錄。',
+      toastHistClearedReset: '已清除記錄，並重設抽獎池同計數。',
+      toastFactory: '已全部重設。',
+      toastSaveFail: '⚠ 未能儲存：瀏覽器儲存空間已滿或被封鎖',
+      confirmTitle: '確認', ok: '確定', cancel: '取消',
+      cfEmptyTitle: '清空名單？', cfEmptyMsg: '輸入框係空白，按「清空名單」會清空成個參加者名單。', cfEmptyOk: '清空名單',
+      cfAllTitle: '清除所有參加者？', cfAllMsg: n => `會刪除全部 ${n} 個名。\n得獎記錄會保留。`, cfAllOk: '全部刪除',
+      cfHistTitle: '清除得獎記錄？', cfHistMsg: n => `會刪除 ${n} 條得獎記錄。\n建議先「匯出 CSV」備份。`, cfHistOk: '清除記錄',
+      cfHistExtra: W => `同時重設：中獎者放返入抽獎池，「剩餘${W.item()}」重新計數（開新一輪用）`,
+      cfFactoryTitle: '全部重設？', cfFactoryMsg: '會清除參加者、權重、名額設定、字眼設定同得獎記錄，回到預設狀態。\n呢個動作冇得還原。', cfFactoryOk: '全部重設',
+      hostTitle: '⚙ 主持人控制台',
+      tabCands: '參加者', tabOdds: '中獎機率', tabSettings: '名額及設定',
+      bulkH: '批量輸入', bulkPh: '陳大文\n張生、張太\n李家 *3',
+      btnUpdate: '更新名單', btnAppend: '加入名單',
+      bulkHint: '每行一個名（逗號亦會分開）。<br><b>夫妻／家庭：</b>寫喺同一行，用 <code>、</code> 或 <code>&amp;</code> 連接，例如 <code>張生、張太</code> → 自動佔 <b>2</b>。<br>亦可以喺名後面加 <code>*N</code> 自訂數量，例如 <code>李家 *3</code>。<br>「更新名單」會保留原有名字嘅權重、數量同抽中狀態。',
+      addH: '新增單一名字', singlePh: '姓名（例如 張生、張太）', shareAria: '佔幾多', btnAdd: '新增',
+      addHint: W => `數字格 = 抽中時佔幾多${W.counter()}${W.item()}（夫妻 = 2）。`,
+      candHead: (g, p) => `名單（${g} 組 · ${p} 人）`,
+      btnClearAll: '全部清除',
+      candEmpty: '名單係空嘅，請喺上面貼上名字或者逐個新增。',
+      pillDrawn: '已抽中', pillIn: '抽獎池中', delAria: n => `刪除 ${n}`,
+      oddsH: '中獎機率（權重）',
+      oddsHint: '權重 1 = 正常機會 · 2 = 雙倍 · 0.5 = 一半 · 0 = 唔抽（仍然留喺名單）。想公平嘅話，夫妻保持權重 1。百分比係下一次抽中嘅機會；人數超過剩餘數量嘅組別會顯示 0%。',
+      oddsSearchPh: '搜尋名字…', selAll: '全選顯示中', selNone: '取消選擇', selected: '已選：',
+      bulkWeightAria: '所選權重', applyW: '設定所選權重', resetW: '全部重設為 1',
+      oddsNoMatch: '冇符合嘅名。', oddsPoolEmpty: '抽獎池已空。',
+      selAria: n => `揀選 ${n}`, weightAria: n => `${n} 嘅權重`,
+      quotaH: '名額／獎品數量', totalLabel: '今輪總數（0 = 無上限）', used: '已用：', left: '剩餘：',
+      restart: '↺ 重新計數',
+      quotaHint: '每位得獎者會用咗佢嗰組嘅數量（夫妻 = 2）。<br>只剩 1 個時，2 人或以上嘅組別會自動跳過，畫面亦會顯示提示。<br><b>抽十次</b>會一直抽到用咗 10 個（或者用晒）為止，所以抽中夫妻時卡片會少過 10 張。<br>開新一輪：改好名稱／總數，再按「重新計數」。',
+      wordsH: '畫面字眼', lblItem: '項目名稱（例如 獎品／名額／禮物包）', lblCounter: '量詞（例如 份／個／位）',
+      lblPeople: '人數標籤', lblNotDrawn: '「未抽中」格標題', preset: '預設：名額／個',
+      wordsHint: '中文同英文字眼分開儲存，切換語言時會自動用返對應嘅字眼。',
+      preview: W => `預覽：剩餘${W.item()} 7 / 10 · ${W.qty(1)} · ${W.people()} 25 · ${W.notDrawn()}`,
+      displayH: '顯示', lblTitle: '活動名稱', lblPrize: '而家嘅獎品／輪次名稱（會記錄喺每位得獎者）',
+      showNd: '喺主畫面顯示「未抽中」格',
+      rulesH: '抽獎規則', removeT: '抽中後移出抽獎池', removeSub: '唔會重複中獎', resetPool: '↺ 重設抽獎池',
+      rulesHint: '重設抽獎池會將所有已抽中嘅人放返入去。得獎記錄同計數會保留。',
+      dataH: '資料', clearHist: n => `清除得獎記錄（${n}）`, factory: '全部重設',
+      dataHint: '所有資料會自動儲存喺呢個瀏覽器（localStorage）。',
+      shortH: '開啟方法及快捷鍵',
+      shortHint: '右上角「⋯」→ 主持人控制台，或者喺電腦按 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>H</kbd><br><kbd>Space</kbd>：抽一次 · <kbd>Esc</kbd>：關閉視窗'
+    },
+    en: {
+      langBtn: '中', langAria: '切換至中文',
+      muteAria: 'Toggle sound', fsAria: 'Full screen', menuAria: 'More options',
+      menuHost: '⚙ Host Control Panel',
+      stageAria: 'Draw stage',
+      draw1: '🎯 Draw ×1', draw10: '✨ Draw ×10',
+      winners: '🏆 Winners', export: '⬇ Export CSV',
+      noWinners: 'No winners yet — good luck!',
+      noParticipants: 'No participants yet', poolEmpty: 'Pool is empty',
+      allGiven: W => `🎉 All ${W.items()} given out`,
+      leftLabel: W => `${cap(W.items())} left`,
+      ndCount: (g, p) => g === p ? `${p} people` : `${g} entries · ${p} people`,
+      ndAllWon: 'Everyone has won 🎉',
+      noteLast: W => `Last ${W.item()}: single participants only`,
+      noteFit: (W, left) => `${W.qty(left)} left: only entries of ${left} or fewer people`,
+      kickerOne: '🎉 Congratulations 🎉', kickerMany: n => `🎉 ${n} Winners 🎉`,
+      rank: n => `${ordinal(n)} winner`, rankShort: n => ordinal(n),
+      shareTag: (s, q) => `${s} people · ${q}`,
+      histShare: s => `×${s}`,
+      usedLine: (q, W) => `Used this draw: ${q} · ${cap(W.items())} left `,
+      cont: 'Continue',
+      exportTitle: '⬇ Export results',
+      exportHint: 'If “Download” does nothing (some previews / embedded viewers block downloads), use “Copy for Excel” and paste into a blank Excel sheet.',
+      exportAria: 'CSV content', dl: '⬇ Download .csv', copyXl: '📋 Copy for Excel', close: 'Close',
+      dlTried: n => `Tried to download “${n}”. If no file appears, use “Copy for Excel”.`,
+      dlBlocked: 'This browser window blocks downloads — use “Copy for Excel”.',
+      copied: '✅ Copied! Open Excel, select A1 and paste.',
+      copyManual: 'Could not copy automatically: the text is selected — copy it manually.',
+      csvHead: W => ['No.', 'Order', 'Name', `${cap(W.items())} (qty)`, 'Prize / Round', 'Date', 'Time'],
+      csvTotal: W => `Total ${W.items()} given`,
+      csvNotDrawn: (W, p) => `${W.notDrawn()} (${p} people)`,
+      toastAllGiven: W => `All ${W.items()} have been given out.`,
+      toastNoFit: (W, left) => `Only ${W.qty(left)} left, but no entry in the pool is small enough.`,
+      toastPoolEmpty: 'No one left in the pool. Reset the pool in the Host Panel.',
+      toastAddFirst: 'Please add participants first.',
+      toastNothingExport: 'Nothing to export yet.',
+      toastList: (n, c, s) => `List: ${n} entries (${c} multi-person)` + (s ? ` · ${s} duplicate${s > 1 ? 's' : ''} skipped` : ''),
+      toastNothingAppend: 'Nothing to append.',
+      toastAlready: n => `“${n}” is already on the list.`,
+      toastAdded: (n, q) => `Added “${n}”` + (q ? ` (${q})` : ''),
+      toastListEmpty: 'The list is already empty.',
+      toastClearedAll: 'All participants removed.',
+      toastSelectFirst: 'Select at least one name first.',
+      toastWeightSet: (w, n) => `Weight ${w} set for ${n} entr${n > 1 ? 'ies' : 'y'}`,
+      toastWeightsReset: 'All weights reset to 1 (equal chance).',
+      toastOverTotal: u => `Already used ${u}, more than the new total. Click “Restart count” for a new round.`,
+      toastCountRestarted: 'Count restarted.',
+      toastPreset: 'Wording set to “place”',
+      toastPoolReset: 'Pool reset — everyone is back in.',
+      toastHistEmpty: 'Winner history is already empty.',
+      toastHistCleared: 'Winner history cleared.',
+      toastHistClearedReset: 'History cleared, pool and count reset.',
+      toastFactory: 'Everything has been reset.',
+      toastSaveFail: '⚠ Could not save — browser storage is full or blocked',
+      confirmTitle: 'Confirm', ok: 'OK', cancel: 'Cancel',
+      cfEmptyTitle: 'Clear the list?', cfEmptyMsg: 'The text box is empty. “Clear list” will remove every participant.', cfEmptyOk: 'Clear list',
+      cfAllTitle: 'Remove all participants?', cfAllMsg: n => `This removes all ${n} entries.\nWinner history is kept.`, cfAllOk: 'Remove all',
+      cfHistTitle: 'Clear winner history?', cfHistMsg: n => `This deletes ${n} winner record${n > 1 ? 's' : ''}.\nExport the CSV first if you need a backup.`, cfHistOk: 'Clear history',
+      cfHistExtra: W => `Also reset: put winners back into the pool and restart the “${W.items()} left” count (for a new round)`,
+      cfFactoryTitle: 'Reset everything?', cfFactoryMsg: 'Participants, weights, quota, wording and winner history will all go back to the defaults.\nThis cannot be undone.', cfFactoryOk: 'Reset everything',
+      hostTitle: '⚙ Host Control Panel',
+      tabCands: 'Participants', tabOdds: 'Probability', tabSettings: 'Quota & Settings',
+      bulkH: 'Bulk input', bulkPh: 'Peter Chan\nMr & Mrs Wong\nThe Lee family *3',
+      btnUpdate: 'Update List', btnAppend: 'Append to List',
+      bulkHint: 'One entry per line (commas also split entries).<br><b>Couples / families:</b> put them on one line joined with <code>、</code> or <code>&amp;</code>, e.g. <code>Mr &amp; Mrs Wong</code> → automatically takes <b>2</b>.<br>Or set the number yourself with <code>*N</code>, e.g. <code>The Lee family *3</code>.<br>“Update List” keeps the weight, count and drawn status of names that already exist.',
+      addH: 'Add a single entry', singlePh: 'Name (e.g. Mr & Mrs Wong)', shareAria: 'How many this entry takes', btnAdd: 'Add',
+      addHint: W => `The number box = how many ${W.items()} this entry takes when drawn (couple = 2).`,
+      candHead: (g, p) => `Entries (${g}) · People (${p})`,
+      btnClearAll: 'Clear All',
+      candEmpty: 'The list is empty. Paste names above or add one.',
+      pillDrawn: 'Drawn', pillIn: 'In pool', delAria: n => `Delete ${n}`,
+      oddsH: 'Probability weights',
+      oddsHint: 'Weight 1 = normal chance · 2 = double · 0.5 = half · 0 = excluded (stays on the list). For a fair draw, keep couples at weight 1. The % shows the chance for the next single draw; entries that can’t fit the remaining quota show 0%.',
+      oddsSearchPh: 'Search name…', selAll: 'Select all shown', selNone: 'Clear selection', selected: 'Selected:',
+      bulkWeightAria: 'Weight for selected', applyW: 'Set weight for selected', resetW: 'Reset all to 1',
+      oddsNoMatch: 'No matching names.', oddsPoolEmpty: 'The pool is empty.',
+      selAria: n => `Select ${n}`, weightAria: n => `Weight for ${n}`,
+      quotaH: 'Quota', totalLabel: 'Total for this round (0 = no limit)', used: 'Used:', left: 'Left:',
+      restart: '↺ Restart count',
+      quotaHint: 'Each winner uses as many as their entry’s number (couple = 2).<br>When only 1 is left, entries needing 2+ are skipped automatically, and the screen shows a short note.<br><b>Draw ×10</b> keeps drawing until 10 are used (or the quota runs out), so it may show fewer than 10 cards if couples are drawn.<br>New round: change the label / total, then click “Restart count”.',
+      wordsH: 'Wording on screen', lblItem: 'Item word (e.g. prize / place / gift bag)', lblCounter: 'Measure word (Chinese only)',
+      lblPeople: 'People counter label', lblNotDrawn: 'Not-drawn box title', preset: 'Preset: “place”',
+      wordsHint: 'Chinese and English wording are saved separately and switch automatically with the language.',
+      preview: W => `Preview: ${cap(W.items())} left 7 / 10 · ${W.qty(1)} · ${W.people()} 25 · ${W.notDrawn()}`,
+      displayH: 'Display', lblTitle: 'Event title', lblPrize: 'Current prize / round label (saved with each winner)',
+      showNd: 'Show “not drawn” box on main screen',
+      rulesH: 'Draw rules', removeT: 'Remove winner from pool after drawing', removeSub: 'No repeat winners', resetPool: '↺ Reset Pool',
+      rulesHint: 'Reset Pool puts every drawn participant back. History and quota count are kept.',
+      dataH: 'Data', clearHist: n => `Clear Winner History (${n})`, factory: 'Reset Everything',
+      dataHint: 'Everything is saved automatically in this browser (localStorage).',
+      shortH: 'How to open & shortcuts',
+      shortHint: 'Top-right “⋯” → Host Control Panel, or press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>H</kbd> on a computer<br><kbd>Space</kbd>: Draw ×1 · <kbd>Esc</kbd>: close windows'
+    }
+  };
+  /*I18N-END*/
+
   /* =========================================================
      HELPERS
      ========================================================= */
@@ -758,6 +984,7 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
     return n + (s[(v - 20) % 10] || s[v] || s[0]);
   }
+  const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   function clampW(v) {
     const n = parseFloat(v);
     if (!Number.isFinite(n)) return 1;
@@ -782,13 +1009,37 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     return Math.random();
   }
 
-  /* ---- Editable wording ---- */
+  /* ---- Language ---- */
+  const lang = () => (state.settings.lang === 'en' ? 'en' : 'zh');
+  /** t('key', ...args) → translated text for the current language */
+  function t(key, ...args) {
+    const v = (I18N[lang()] || I18N.zh)[key];
+    if (v === undefined) return key;
+    return typeof v === 'function' ? v(...args) : v;
+  }
+  const locale = () => (lang() === 'en' ? 'en-GB' : 'zh-HK');
+
+  /* ---- Editable wording (per language) ---- */
   const W = {
-    item:     () => (state.settings.unitLabel || '獎品').trim() || '獎品',
-    counter:  () => (state.settings.unitCounter || '份').trim() || '份',
-    people:   () => (state.settings.peopleLabel || '參加者').trim() || '參加者',
-    notDrawn: () => (state.settings.notDrawnLabel || '未抽中').trim() || '未抽中',
-    qty: n => `${n} ${W.counter()}${W.item()}`
+    word(k) {
+      const w = (state.settings.words && state.settings.words[lang()]) || {};
+      const v = (w[k] ?? '').toString().trim();
+      return v || DEFAULT_WORDS[lang()][k];
+    },
+    item()     { return W.word('item'); },
+    counter()  { return lang() === 'en' ? '' : W.word('counter'); },
+    people()   { return W.word('people'); },
+    notDrawn() { return W.word('notDrawn'); },
+    /** English plural of the item word */
+    items() {
+      const i = W.item();
+      return lang() === 'en' && !/s$/i.test(i) ? i + 's' : i;
+    },
+    /** "3 份獎品" / "3 prizes" */
+    qty(n) {
+      if (lang() === 'en') return `${n} ${n === 1 ? W.item() : W.items()}`;
+      return `${n} ${W.counter()}${W.item()}`;
+    }
   };
 
   function parseEntry(raw) {
@@ -817,8 +1068,8 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   function defaultSettings() {
     return {
       removeWinner: true, muted: false, title: 'Lucky Draw', prize: 'Lucky Prize', totalPrizes: 10,
-      unitLabel: '獎品', unitCounter: '份', peopleLabel: '參加者',
-      notDrawnLabel: '未抽中', showNotDrawn: true
+      showNotDrawn: true, lang: 'zh',
+      words: { zh: { ...DEFAULT_WORDS.zh }, en: { ...DEFAULT_WORDS.en } }
     };
   }
   function defaultState() {
@@ -835,8 +1086,24 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
       const raw = localStorage.getItem(STORE_KEY);
       if (!raw) return defaultState();
       const s = JSON.parse(raw), d = defaultState();
-      const settings = Object.assign(defaultSettings(), s.settings || {});
+      const old = s.settings || {};
+      const settings = Object.assign(defaultSettings(), old);
       settings.totalPrizes = clampTotal(settings.totalPrizes);
+      settings.lang = settings.lang === 'en' ? 'en' : 'zh';
+      // Migrate wording from v3–v5 (single set of Chinese words)
+      if (!old.words) {
+        settings.words = { zh: { ...DEFAULT_WORDS.zh }, en: { ...DEFAULT_WORDS.en } };
+        if (old.unitLabel)     settings.words.zh.item = old.unitLabel;
+        if (old.unitCounter)   settings.words.zh.counter = old.unitCounter;
+        if (old.peopleLabel)   settings.words.zh.people = old.peopleLabel;
+        if (old.notDrawnLabel) settings.words.zh.notDrawn = old.notDrawnLabel;
+      } else {
+        settings.words = {
+          zh: Object.assign({ ...DEFAULT_WORDS.zh }, old.words.zh || {}),
+          en: Object.assign({ ...DEFAULT_WORDS.en }, old.words.en || {})
+        };
+      }
+      delete settings.unitLabel; delete settings.unitCounter; delete settings.peopleLabel; delete settings.notDrawnLabel;
       return {
         candidates: Array.isArray(s.candidates)
           ? s.candidates.filter(c => c && typeof c.name === 'string')
@@ -854,7 +1121,7 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   let state = load();
   function save() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
-    catch (e) { toast('⚠ Could not save — browser storage is full or blocked'); }
+    catch (e) { toast(t('toastSaveFail')); }
   }
 
   /* ---- Quota helpers ---- */
@@ -875,28 +1142,22 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   }
 
   /* =========================================================
-     IN-APP CONFIRM DIALOG
-     Fix: the browser's built-in confirm() is silently blocked in
-     preview / embedded windows (it returns "cancel" without showing
-     anything), which made Clear History / Clear All / Reset look dead.
-     askConfirm() shows our own dialog instead and returns a Promise:
-       → { ok: true/false, extra: true/false }
+     IN-APP CONFIRM DIALOG (browser confirm() is blocked in previews)
      ========================================================= */
   const confirmModal = $('#confirmModal');
   let confirmResolve = null;
 
-  function askConfirm({ title = '確認', message = '', okText = '確定', cancelText = '取消', extraLabel = '', extraDefault = false } = {}) {
-    if (confirmResolve) confirmResolve({ ok: false, extra: false });   // close any previous one
-    $('#confirmTitle').textContent = title;
+  function askConfirm({ title, message = '', okText, cancelText, extraLabel = '', extraDefault = false } = {}) {
+    if (confirmResolve) confirmResolve({ ok: false, extra: false });
+    $('#confirmTitle').textContent = title || t('confirmTitle');
     $('#confirmMsg').textContent = message;
-    $('#btnConfirmYes').textContent = okText;
-    $('#btnConfirmNo').textContent = cancelText;
-    const wrap = $('#confirmExtraWrap');
-    wrap.style.display = extraLabel ? '' : 'none';
+    $('#btnConfirmYes').textContent = okText || t('ok');
+    $('#btnConfirmNo').textContent = cancelText || t('cancel');
+    $('#confirmExtraWrap').style.display = extraLabel ? '' : 'none';
     $('#confirmExtraLabel').textContent = extraLabel;
     $('#confirmExtra').checked = !!extraDefault;
     confirmModal.classList.add('open');
-    setTimeout(() => $('#btnConfirmNo').focus(), 50);   // safe default focus
+    setTimeout(() => $('#btnConfirmNo').focus(), 50);
     return new Promise(resolve => { confirmResolve = resolve; });
   }
   function finishConfirm(ok) {
@@ -909,7 +1170,7 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   const confirmOpen = () => confirmModal.classList.contains('open');
 
   /* =========================================================
-     DRAW ENGINE
+     DRAW ENGINE — weighted sampling without replacement, within quota
      ========================================================= */
   function weightedSample(maxPicks, budget) {
     let pool = eligible(budget).slice();
@@ -960,37 +1221,37 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     },
     tick() {
       const a = this.get(); if (!a) return;
-      const t = a.currentTime;
+      const t0 = a.currentTime;
       const o = a.createOscillator(), g = a.createGain();
       o.type = 'square';
       o.frequency.value = 1300 + Math.random() * 250;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.06, t + 0.002);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.06, t0 + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.04);
       o.connect(g); g.connect(a.destination);
-      o.start(t); o.stop(t + 0.05);
+      o.start(t0); o.stop(t0 + 0.05);
     },
     land() {
       const a = this.get(); if (!a) return;
-      const t = a.currentTime;
+      const t0 = a.currentTime;
       const o = a.createOscillator(), g = a.createGain();
       o.type = 'sine';
-      o.frequency.setValueAtTime(220, t);
-      o.frequency.exponentialRampToValueAtTime(90, t + 0.18);
-      g.gain.setValueAtTime(0.25, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      o.frequency.setValueAtTime(220, t0);
+      o.frequency.exponentialRampToValueAtTime(90, t0 + 0.18);
+      g.gain.setValueAtTime(0.25, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
       o.connect(g); g.connect(a.destination);
-      o.start(t); o.stop(t + 0.25);
+      o.start(t0); o.stop(t0 + 0.25);
     },
     fanfare() {
       const a = this.get(); if (!a) return;
-      const t = a.currentTime + 0.02;
+      const t0 = a.currentTime + 0.02;
       const master = a.createGain(); master.gain.value = 0.18;
       const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
       master.connect(lp); lp.connect(a.destination);
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, t + i * 0.11, 0.18, 'triangle', master));
-      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(f => this.tone(f, t + 0.48, 1.3, 'sawtooth', master, 0.3));
-      [261.63, 392].forEach(f => this.tone(f, t + 0.48, 1.4, 'triangle', master, 0.6));
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, t0 + i * 0.11, 0.18, 'triangle', master));
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(f => this.tone(f, t0 + 0.48, 1.3, 'sawtooth', master, 0.3));
+      [261.63, 392].forEach(f => this.tone(f, t0 + 0.48, 1.4, 'triangle', master, 0.6));
     }
   };
 
@@ -1032,9 +1293,9 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     const names = eligible().map(c => c.name);
 
     if (!names.length) {
-      let msg = 'No participants yet';
-      if (limited() && prizesLeft() === 0) msg = `🎉 ${W.item()}已全部派出`;
-      else if (state.candidates.length) msg = 'Pool is empty';
+      let msg = t('noParticipants');
+      if (limited() && prizesLeft() === 0) msg = t('allGiven', W);
+      else if (state.candidates.length) msg = t('poolEmpty');
       strip.appendChild(makeCard('', 'placeholder'));
       strip.appendChild(makeCard(msg, 'placeholder'));
       strip.appendChild(makeCard('', 'placeholder'));
@@ -1075,7 +1336,7 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     });
   }
 
-  const easeOutQuart = t => 1 - Math.pow(1 - t, 4);
+  const easeOutQuart = x => 1 - Math.pow(1 - x, 4);
 
   function animateReels(specs) {
     return new Promise(resolve => {
@@ -1094,8 +1355,8 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
         let all = true;
         for (const s of specs) {
           if (s.done) continue;
-          const t = Math.min(1, (now - t0) / s.dur);
-          const dist = s.D * easeOutQuart(t);
+          const p = Math.min(1, (now - t0) / s.dur);
+          const dist = s.D * easeOutQuart(p);
           s.strip.style.transform = `translate3d(0, ${s.center - dist}px, 0)`;
           const v = Math.abs(dist - s.prev); s.prev = dist;
           s.strip.style.filter = v > 6 ? `blur(${Math.min(3, v / 14).toFixed(1)}px)` : 'none';
@@ -1104,7 +1365,7 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
             s.last = idx;
             if (now - lastTick > 28) { lastTick = now; sfx.tick(); }
           }
-          if (t >= 1) {
+          if (p >= 1) {
             s.done = true;
             s.strip.style.filter = 'none';
             s.reel.classList.add('landed');
@@ -1125,15 +1386,16 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
      ========================================================= */
   async function startDraw(mode) {
     if (busy || anyModalOpen()) return;
+    closeMenu();
     const left = prizesLeft();
-    if (limited() && left === 0) { toast(`${W.item()}已全部派出。`); return; }
+    if (limited() && left === 0) { toast(t('toastAllGiven', W)); return; }
 
     const budget   = mode === 'multi' ? Math.min(MULTI_PRIZES, left) : left;
     const maxPicks = mode === 'multi' ? MULTI_PRIZES : 1;
 
     if (!eligible(budget).length) {
-      if (blockedBySize().length) toast(`只剩 ${W.qty(left)}，但抽獎池已沒有合適人數的參加者。`);
-      else toast(state.candidates.length ? 'No one left in the pool. Reset the pool in the host panel.' : 'Please add participants first.');
+      if (blockedBySize().length) toast(t('toastNoFit', W, left));
+      else toast(state.candidates.length ? t('toastPoolEmpty') : t('toastAddFirst'));
       return;
     }
 
@@ -1173,24 +1435,26 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   const modal = $('#winnerModal');
   const exportModal = $('#exportModal');
   const modalOpen = () => modal.classList.contains('open');
-  const anyModalOpen = () => modalOpen() || exportModal.classList.contains('open') || confirmOpen();
+  const exportOpen = () => exportModal.classList.contains('open');
+  const anyModalOpen = () => modalOpen() || exportOpen() || confirmOpen();
+  let lastEntries = [];
 
-  function showWinners(entries) {
+  function fillWinnerModal(entries) {
     const grid = $('#winnerGrid');
     grid.innerHTML = '';
     grid.className = 'winner-grid ' + (entries.length === 1 ? 'one' : 'many');
     const usedThisDraw = entries.reduce((s, e) => s + e.share, 0);
-    $('#modalKicker').textContent = entries.length === 1 ? '🎉 Congratulations 🎉' : `🎉 ${entries.length} Winners 🎉`;
-    $('#modalPrize').textContent = state.settings.prize;
+    $('#modalKicker').textContent = entries.length === 1 ? t('kickerOne') : t('kickerMany', entries.length);
+    $('#modalPrize').textContent = entries[0] ? entries[0].prize : state.settings.prize;
 
     entries.forEach((e, i) => {
       const card = el('div', 'w-card');
       card.style.animationDelay = (i * 0.08) + 's';
-      card.appendChild(el('span', 'w-rank', ordinal(e.no) + ' winner'));
+      card.appendChild(el('span', 'w-rank', t('rank', e.no)));
       card.appendChild(document.createTextNode(e.name));
       if (e.share > 1) {
         card.appendChild(document.createElement('br'));
-        card.appendChild(el('span', 'w-share', `${e.share} 位 · ${W.qty(e.share)}`));
+        card.appendChild(el('span', 'w-share', t('shareTag', e.share, W.qty(e.share))));
       }
       grid.appendChild(card);
     });
@@ -1198,11 +1462,14 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     const left = $('#modalLeft');
     left.innerHTML = '';
     if (limited()) {
-      left.append(`今次用咗 ${W.qty(usedThisDraw)} · 剩餘${W.item()} `);
+      left.append(t('usedLine', W.qty(usedThisDraw), W));
       left.appendChild(el('b', '', String(prizesLeft())));
       left.append(` / ${state.settings.totalPrizes}`);
     }
-
+  }
+  function showWinners(entries) {
+    lastEntries = entries;
+    fillWinnerModal(entries);
     modal.classList.add('open');
     sfx.fanfare();
     celebrate(entries.length > 1);
@@ -1220,18 +1487,18 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     const list = $('#historyList');
     list.innerHTML = '';
     if (!state.history.length) {
-      list.appendChild(el('li', 'empty', 'No winners yet — good luck!'));
+      list.appendChild(el('li', 'empty', t('noWinners')));
       return;
     }
     state.history.forEach(h => {
       const li = el('li', 'h-item');
       li.dataset.rank = h.no;
-      li.appendChild(el('div', 'h-rank', ordinal(h.no)));
+      li.appendChild(el('div', 'h-rank', t('rankShort', h.no)));
       li.appendChild(el('div', 'h-name', h.name));
       const meta = el('div', 'h-meta');
       meta.appendChild(el('span', 'h-prize', h.prize));
-      if (h.share > 1) meta.appendChild(el('span', 'h-share', `×${h.share} ${W.counter()}`));
-      meta.appendChild(el('span', '', new Date(h.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })));
+      if (h.share > 1) meta.appendChild(el('span', 'h-share', t('histShare', h.share, W)));
+      meta.appendChild(el('span', '', new Date(h.time).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })));
       li.appendChild(meta);
       list.appendChild(li);
     });
@@ -1239,16 +1506,15 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   }
 
   function renderNotDrawn() {
-    const box = $('#notDrawnBox');
-    box.style.display = state.settings.showNotDrawn ? '' : 'none';
+    $('#notDrawnBox').style.display = state.settings.showNotDrawn ? '' : 'none';
     $('#ndTitle').textContent = W.notDrawn();
     const list = $('#ndList');
     const rest = notDrawnList();
     const people = rest.reduce((s, c) => s + c.share, 0);
-    $('#ndCount').textContent = rest.length === people ? `${people} 人` : `${rest.length} 組 · ${people} 人`;
+    $('#ndCount').textContent = t('ndCount', rest.length, people);
     list.innerHTML = '';
     if (!rest.length) {
-      list.appendChild(el('li', 'nd-empty', state.candidates.length ? '全部人都已抽中 🎉' : '—'));
+      list.appendChild(el('li', 'nd-empty', state.candidates.length ? t('ndAllWon') : '—'));
       return;
     }
     rest.forEach(c => {
@@ -1262,18 +1528,17 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
      EXPORT
      ========================================================= */
   function buildRows() {
-    const rows = [['No.', 'Order', 'Name', `${W.item()}數量（${W.counter()}）`, 'Prize / Round', 'Date', 'Time']];
+    const rows = [t('csvHead', W)];
     state.history.forEach(h => {
       const d = new Date(h.time);
-      rows.push([h.no, ordinal(h.no), h.name, h.share, h.prize, d.toLocaleDateString(), d.toLocaleTimeString()]);
+      rows.push([h.no, t('rankShort', h.no), h.name, h.share, h.prize, d.toLocaleDateString(locale()), d.toLocaleTimeString(locale())]);
     });
-    const totalShares = state.history.reduce((s, h) => s + h.share, 0);
     rows.push([]);
-    rows.push(['', '', `總共派出${W.item()}`, totalShares]);
+    rows.push(['', '', t('csvTotal', W), state.history.reduce((s, h) => s + h.share, 0)]);
 
     const rest = notDrawnList();
     rows.push([]);
-    rows.push(['', '', `${W.notDrawn()}（${rest.reduce((s, c) => s + c.share, 0)} 人）`]);
+    rows.push(['', '', t('csvNotDrawn', W, rest.reduce((s, c) => s + c.share, 0))]);
     rest.forEach((c, i) => rows.push([i + 1, '', c.name, c.share]));
     return rows;
   }
@@ -1291,7 +1556,8 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   }
 
   function openExport() {
-    if (!state.history.length && !state.candidates.length) { toast('Nothing to export yet.'); return; }
+    closeMenu();
+    if (!state.history.length && !state.candidates.length) { toast(t('toastNothingExport')); return; }
     $('#exportText').value = toCSV(buildRows());
     $('#exportStatus').textContent = '';
     exportModal.classList.add('open');
@@ -1317,9 +1583,9 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
         a.click();
         setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
       }
-      status.textContent = `已嘗試下載「${name}」。如果冇檔案出現，請改用「Copy for Excel」。`;
+      status.textContent = t('dlTried', name);
     } catch (err) {
-      status.textContent = '呢個瀏覽器視窗唔准下載，請改用「Copy for Excel」。';
+      status.textContent = t('dlBlocked');
     }
   }
 
@@ -1332,7 +1598,7 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
       } else {
         throw new Error('no clipboard api');
       }
-      status.textContent = '✅ 已複製！打開 Excel，揀 A1，按 Ctrl + V 貼上。';
+      status.textContent = t('copied');
     } catch (e) {
       const ta = document.createElement('textarea');
       ta.value = tsv;
@@ -1344,13 +1610,37 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
       try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
       ta.remove();
       if (ok) {
-        status.textContent = '✅ 已複製！打開 Excel，揀 A1，按 Ctrl + V 貼上。';
+        status.textContent = t('copied');
       } else {
         const box = $('#exportText');
         box.focus(); box.select();
-        status.textContent = '未能自動複製：文字已全選，請按 Ctrl + C 複製。';
+        status.textContent = t('copyManual');
       }
     }
+  }
+
+  /* =========================================================
+     LANGUAGE — apply translations to static elements
+     ========================================================= */
+  function applyStaticI18n() {
+    document.documentElement.lang = lang() === 'en' ? 'en' : 'zh-Hant';
+    document.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = t(n.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-html]').forEach(n => { n.innerHTML = t(n.dataset.i18nHtml); });   // trusted, from I18N only
+    document.querySelectorAll('[data-i18n-ph]').forEach(n => { n.placeholder = t(n.dataset.i18nPh); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(n => {
+      const v = t(n.dataset.i18nAria);
+      n.setAttribute('aria-label', v);
+      if (n.tagName === 'BUTTON') n.title = v;
+    });
+    $('#btnLang').textContent = t('langBtn');
+  }
+
+  function setLang(l) {
+    state.settings.lang = l === 'en' ? 'en' : 'zh';
+    save();
+    applyStaticI18n();
+    renderAll();
+    if (modalOpen() && lastEntries.length) fillWinnerModal(lastEntries);
   }
 
   /* =========================================================
@@ -1366,9 +1656,8 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   function renderStats(bump) {
     const statBox = $('#statPrizes');
     const left = prizesLeft();
-    $('#statPrizesLabel').textContent = '剩餘' + W.item();
+    $('#statPrizesLabel').textContent = t('leftLabel', W);
     $('#statPeopleLabel').textContent = W.people();
-    document.querySelectorAll('.unitWord').forEach(n => { n.textContent = W.item(); });
     if (limited()) {
       statBox.style.display = '';
       $('#prizesLeft').textContent = left;
@@ -1381,12 +1670,8 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     $('#poolCount').textContent = activePool().reduce((s, c) => s + c.share, 0);
 
     let note = '';
-    if (limited() && left === 0) note = `🎉 ${W.item()}已全部派出`;
-    else if (limited() && blockedBySize().length) {
-      note = left === 1
-        ? `最後 ${W.qty(1)}：只抽單人參加者`
-        : `剩餘 ${W.qty(left)}：只抽 ${left} 人或以下的參加者`;
-    }
+    if (limited() && left === 0) note = t('allGiven', W);
+    else if (limited() && blockedBySize().length) note = left === 1 ? t('noteLast', W) : t('noteFit', W, left);
     $('#stageNote').textContent = note;
     updateButtons();
   }
@@ -1405,6 +1690,24 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   }
 
   /* =========================================================
+     ⋯ MENU (top-right) — opens the Host Control Panel
+     Works with tap on iPhone / iPad, mouse, and keyboard.
+     ========================================================= */
+  const menuBtn = $('#btnMenu');
+  const menu = $('#moreMenu');
+  const menuOpen = () => !menu.hidden;
+  function openMenu() {
+    menu.hidden = false;
+    menuBtn.setAttribute('aria-expanded', 'true');
+    setTimeout(() => $('#menuHost').focus(), 0);
+  }
+  function closeMenu() {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    menuBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  /* =========================================================
      HOST CONTROL PANEL
      ========================================================= */
   const host = $('#hostPanel');
@@ -1414,6 +1717,7 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   function fillBulk() { $('#bulkInput').value = state.candidates.map(entryToLine).join('\n'); }
 
   function openHost() {
+    closeMenu();
     host.classList.add('open');
     host.setAttribute('aria-hidden', 'false');
     $('#hostBackdrop').classList.add('open');
@@ -1428,22 +1732,18 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   }
   const toggleHost = () => (hostOpen() ? closeHost() : openHost());
 
-  function setIfIdle(id, v) { const n = $(id); if (document.activeElement !== n) n.value = v; }
+  function setIfIdle(id, v) { const n = $(id); if (document.activeElement !== n) n.value = v ?? ''; }
 
   function renderHost() {
     renderCandList();
     renderOdds();
     renderPrizeBox();
+    renderWordsInputs();
     setIfIdle('#titleInput', state.settings.title);
     setIfIdle('#prizeInput', state.settings.prize);
-    setIfIdle('#unitLabelInput', state.settings.unitLabel);
-    setIfIdle('#unitCounterInput', state.settings.unitCounter);
-    setIfIdle('#peopleLabelInput', state.settings.peopleLabel);
-    setIfIdle('#notDrawnLabelInput', state.settings.notDrawnLabel);
-    renderWordPreview();
     $('#removeToggle').checked = !!state.settings.removeWinner;
     $('#showNotDrawnToggle').checked = !!state.settings.showNotDrawn;
-    $('#btnClearHistory').textContent = `Clear Winner History (${state.history.length})`;
+    $('#btnClearHistory').textContent = t('clearHist', state.history.length);
   }
 
   function renderPrizeBox() {
@@ -1452,12 +1752,20 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     $('#leftPrizes').textContent = limited() ? prizesLeft() : '∞';
   }
 
-  function renderWordPreview() {
-    const p = $('#wordPreview');
-    p.innerHTML = '';
-    p.append('Preview: 剩餘' + W.item() + ' ');
-    p.appendChild(el('b', '', '7 / 10'));
-    p.append(` · 最後 ${W.qty(1)}：只抽單人參加者 · ${W.people()} 25 · ${W.notDrawn()}`);
+  /** Wording inputs edit the set for the CURRENT language */
+  function renderWordsInputs() {
+    const w = state.settings.words[lang()];
+    setIfIdle('#unitLabelInput', w.item);
+    setIfIdle('#unitCounterInput', lang() === 'en' ? '' : w.counter);
+    setIfIdle('#peopleLabelInput', w.people);
+    setIfIdle('#notDrawnLabelInput', w.notDrawn);
+    $('#unitCounterInput').disabled = lang() === 'en';
+    renderWordDependent();
+  }
+  function renderWordDependent() {
+    $('#wordPreview').textContent = t('preview', W);
+    $('#addHint').textContent = t('addHint', W);
+    document.querySelectorAll('#candList .share-box').forEach(b => { b.firstChild.textContent = W.item(); });
   }
 
   /* ---- Participants tab ---- */
@@ -1465,10 +1773,9 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     const list = $('#candList');
     const d = drawnSet();
     list.innerHTML = '';
-    $('#candCount').textContent = state.candidates.length;
-    $('#peopleCount').textContent = state.candidates.reduce((s, c) => s + c.share, 0);
+    $('#candHead').textContent = t('candHead', state.candidates.length, state.candidates.reduce((s, c) => s + c.share, 0));
     if (!state.candidates.length) {
-      list.appendChild(el('li', 'empty', 'The list is empty. Paste names above or add one.'));
+      list.appendChild(el('li', 'empty', t('candEmpty')));
       return;
     }
     state.candidates.forEach(c => {
@@ -1480,14 +1787,14 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
       box.appendChild(document.createTextNode(W.item()));
       const inp = el('input'); inp.type = 'number'; inp.min = '1'; inp.max = String(MAX_SHARE); inp.step = '1';
       inp.value = c.share; inp.className = 'share-in';
-      inp.setAttribute('aria-label', W.item() + ' for ' + c.name);
+      inp.setAttribute('aria-label', W.item() + ' — ' + c.name);
       box.appendChild(inp);
       li.appendChild(box);
 
-      li.appendChild(el('span', 'pill' + (d.has(c.id) ? ' drawn' : ''), d.has(c.id) ? 'Drawn' : 'In pool'));
+      li.appendChild(el('span', 'pill' + (d.has(c.id) ? ' drawn' : ''), d.has(c.id) ? t('pillDrawn') : t('pillIn')));
       const del = el('button', 'del', '✕');
       del.type = 'button'; del.dataset.id = c.id;
-      del.setAttribute('aria-label', 'Delete ' + c.name);
+      del.setAttribute('aria-label', t('delAria', c.name));
       li.appendChild(del);
       list.appendChild(li);
     });
@@ -1518,7 +1825,7 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     renderAll();
     fillBulk();
     const couples = state.candidates.filter(c => c.share > 1).length;
-    toast(`List: ${state.candidates.length} entries (${couples} multi-person)` + (skipped ? ` · ${skipped} duplicate${skipped > 1 ? 's' : ''} skipped` : ''));
+    toast(t('toastList', state.candidates.length, couples, skipped));
   }
 
   /* ---- Probability tab ---- */
@@ -1531,16 +1838,16 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     [...selected].forEach(id => { if (!poolIds.has(id)) selected.delete(id); });
 
     const shown = pool.filter(c => !q || c.name.toLowerCase().includes(q));
-    if (!shown.length) list.appendChild(el('div', 'empty', pool.length ? 'No matching names.' : 'The pool is empty.'));
+    if (!shown.length) list.appendChild(el('div', 'empty', pool.length ? t('oddsNoMatch') : t('oddsPoolEmpty')));
     shown.forEach(c => {
       const row = el('div', 'odds-row');
       row.dataset.id = c.id;
       const cb = el('input'); cb.type = 'checkbox'; cb.className = 'sel-cb'; cb.checked = selected.has(c.id);
-      cb.setAttribute('aria-label', 'Select ' + c.name);
+      cb.setAttribute('aria-label', t('selAria', c.name));
       const name = el('span', 'odds-name', c.name);
       if (c.share > 1) name.appendChild(el('small', '', `×${c.share}`));
       const w = el('input'); w.type = 'number'; w.className = 'w-in'; w.min = '0'; w.max = '100'; w.step = '0.5'; w.value = c.weight;
-      w.setAttribute('aria-label', 'Weight for ' + c.name);
+      w.setAttribute('aria-label', t('weightAria', c.name));
       const bar = el('div', 'odds-bar'); bar.appendChild(el('i'));
       row.append(cb, name, w, el('span', 'odds-pct', ''), bar);
       list.appendChild(row);
@@ -1572,11 +1879,28 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
      ========================================================= */
   let toastTimer;
   function toast(msg) {
-    const t = $('#toast');
-    t.textContent = msg;
-    t.classList.add('show');
+    const tEl = $('#toast');
+    tEl.textContent = msg;
+    tEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+    toastTimer = setTimeout(() => tEl.classList.remove('show'), 2800);
+  }
+
+  /* =========================================================
+     FULL SCREEN — hidden where the browser can't do it (e.g. iPhone)
+     ========================================================= */
+  const docEl = document.documentElement;
+  const canFullscreen = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  if (!canFullscreen) $('#btnFullscreen').style.display = 'none';
+  function toggleFullscreen() {
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!fsEl) {
+      const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+      if (req) { try { const p = req.call(docEl); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
+    } else {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) { try { const p = exit.call(document); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
+    }
   }
 
   /* =========================================================
@@ -1600,37 +1924,48 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   $('#btnConfirmNo').addEventListener('click', () => finishConfirm(false));
   confirmModal.addEventListener('click', e => { if (e.target === confirmModal) finishConfirm(false); });
 
+  // Top bar: language · sound · full screen · ⋯ menu
+  $('#btnLang').addEventListener('click', () => setLang(lang() === 'zh' ? 'en' : 'zh'));
   $('#btnMute').addEventListener('click', () => { state.settings.muted = !state.settings.muted; save(); renderHeader(); });
-  $('#btnFullscreen').addEventListener('click', () => {
-    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
-    else document.exitFullscreen?.();
-  });
+  $('#btnFullscreen').addEventListener('click', toggleFullscreen);
+  menuBtn.addEventListener('click', e => { e.stopPropagation(); menuOpen() ? closeMenu() : openMenu(); });
+  $('#menuHost').addEventListener('click', openHost);
+  // Close the menu when tapping/clicking anywhere else.
+  // (pointerdown, not click: iPhone Safari doesn't fire click for taps on blank areas)
+  document.addEventListener('pointerdown', e => {
+    if (menuOpen() && !(e.target.closest && e.target.closest('.menu-wrap'))) closeMenu();
+  }, true);
 
-  $('#secretDot').addEventListener('click', e => { if (e.detail === 3) toggleHost(); });
   $('#btnCloseHost').addEventListener('click', closeHost);
   $('#hostBackdrop').addEventListener('click', closeHost);
 
   document.addEventListener('keydown', e => {
     if (confirmOpen()) {
       if (e.key === 'Escape') { e.preventDefault(); finishConfirm(false); }
-      return;   // block all other shortcuts while confirming
+      return;
     }
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.code === 'KeyH' || e.key.toLowerCase() === 'h')) {
       e.preventDefault(); toggleHost(); return;
     }
     if (e.key === 'Escape') {
-      if (exportModal.classList.contains('open')) closeExport();
+      if (menuOpen()) { closeMenu(); menuBtn.focus(); }
+      else if (exportOpen()) closeExport();
       else if (modalOpen()) closeModal();
       else if (hostOpen()) closeHost();
       return;
     }
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
-    if (typing || hostOpen() || exportModal.classList.contains('open')) return;
-    if (e.code === 'Space') { e.preventDefault(); if (modalOpen()) closeModal(); else startDraw('single'); }
+    if (typing || hostOpen() || exportOpen() || menuOpen()) return;
+    if (e.code === 'Space') {
+      // don't hijack Space when a top-bar button has focus
+      if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.top-actions')) return;
+      e.preventDefault();
+      if (modalOpen()) closeModal(); else startDraw('single');
+    }
   });
 
   document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === tab));
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === tab));
     document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === tab.dataset.tab));
     if (tab.dataset.tab === 'odds') renderOdds();
   }));
@@ -1639,14 +1974,14 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   $('#btnBulkUpdate').addEventListener('click', async () => {
     const entries = parseEntries($('#bulkInput').value);
     if (!entries.length) {
-      const r = await askConfirm({ title: '清空名單？', message: '輸入框係空白，按「確定」會清空成個參加者名單。', okText: '清空名單' });
+      const r = await askConfirm({ title: t('cfEmptyTitle'), message: t('cfEmptyMsg'), okText: t('cfEmptyOk') });
       if (!r.ok) return;
     }
     applyEntries(entries, 'replace');
   });
   $('#btnBulkAppend').addEventListener('click', () => {
     const entries = parseEntries($('#bulkInput').value);
-    if (!entries.length) { toast('Nothing to append.'); return; }
+    if (!entries.length) { toast(t('toastNothingAppend')); return; }
     applyEntries(entries, 'append');
   });
 
@@ -1656,11 +1991,11 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     if (!raw) return;
     const e = parseEntry(raw);
     const share = clampShare($('#singleShare').value);
-    if (state.candidates.some(c => c.name === e.name)) { toast(`“${e.name}” is already on the list.`); return; }
+    if (state.candidates.some(c => c.name === e.name)) { toast(t('toastAlready', e.name)); return; }
     state.candidates.push({ id: uid(), name: e.name, weight: 1, share });
     $('#singleName').value = ''; $('#singleShare').value = 1;
     save(); renderAll(); fillBulk();
-    toast(`Added “${e.name}”` + (share > 1 ? ` (${W.qty(share)})` : ''));
+    toast(t('toastAdded', e.name, share > 1 ? W.qty(share) : ''));
   }
   $('#btnAddOne').addEventListener('click', addOne);
   $('#singleName').addEventListener('keydown', e => { if (e.key === 'Enter') addOne(); });
@@ -1682,22 +2017,18 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     c.share = clampShare(e.target.value);
     e.target.value = c.share;
     e.target.closest('.cand').classList.toggle('couple', c.share > 1);
-    $('#peopleCount').textContent = state.candidates.reduce((s, x) => s + x.share, 0);
+    $('#candHead').textContent = t('candHead', state.candidates.length, state.candidates.reduce((s, x) => s + x.share, 0));
     save(); renderStats(); renderNotDrawn(); fillBulk(); renderOdds();
     if (!busy && !modalOpen()) renderIdle();
   });
   $('#btnClearAll').addEventListener('click', async () => {
-    if (!state.candidates.length) { toast('名單已經係空。'); return; }
-    const r = await askConfirm({
-      title: '清除所有參加者？',
-      message: `會刪除全部 ${state.candidates.length} 個名。\n得獎記錄會保留。`,
-      okText: '全部刪除'
-    });
+    if (!state.candidates.length) { toast(t('toastListEmpty')); return; }
+    const r = await askConfirm({ title: t('cfAllTitle'), message: t('cfAllMsg', state.candidates.length), okText: t('cfAllOk') });
     if (!r.ok) return;
     state.candidates = []; state.drawn = []; selected.clear();
     save(); renderAll();
     $('#bulkInput').value = '';
-    toast('已清除所有參加者。');
+    toast(t('toastClearedAll'));
   });
 
   /* ---- Probability ---- */
@@ -1729,25 +2060,23 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   });
   $('#btnSelNone').addEventListener('click', () => { selected.clear(); renderOdds(); });
   $('#btnApplyWeight').addEventListener('click', () => {
-    if (!selected.size) { toast('Select at least one name first.'); return; }
+    if (!selected.size) { toast(t('toastSelectFirst')); return; }
     const w = clampW($('#bulkWeight').value);
     state.candidates.forEach(c => { if (selected.has(c.id)) c.weight = w; });
     save(); renderOdds(); renderStats(); renderNotDrawn();
-    toast(`Weight ${w} set for ${selected.size} entr${selected.size > 1 ? 'ies' : 'y'}`);
+    toast(t('toastWeightSet', w, selected.size));
   });
   $('#btnResetWeights').addEventListener('click', () => {
     state.candidates.forEach(c => { c.weight = 1; });
     save(); renderOdds(); renderStats(); renderNotDrawn();
-    toast('All weights reset to 1 (equal chance).');
+    toast(t('toastWeightsReset'));
   });
 
   /* ---- Quota & Settings ---- */
   $('#totalPrizesInput').addEventListener('change', e => {
     state.settings.totalPrizes = clampTotal(e.target.value);
     e.target.value = state.settings.totalPrizes;
-    if (limited() && state.prizesUsed > state.settings.totalPrizes) {
-      toast(`已用 ${state.prizesUsed}，多過新總數。如要開新一輪，請按「Restart count」。`);
-    }
+    if (limited() && state.prizesUsed > state.settings.totalPrizes) toast(t('toastOverTotal', state.prizesUsed));
     save(); renderPrizeBox(); renderStats(); renderOdds();
     if (!busy && !modalOpen()) renderIdle();
   });
@@ -1755,26 +2084,24 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
     state.prizesUsed = 0;
     save(); renderPrizeBox(); renderStats(true); renderOdds();
     if (!busy && !modalOpen()) renderIdle();
-    toast('Count restarted.');
+    toast(t('toastCountRestarted'));
   });
 
   function bindWord(id, key) {
     $(id).addEventListener('input', e => {
-      state.settings[key] = e.target.value;
-      save(); renderStats(); renderHistory(); renderNotDrawn(); renderWordPreview();
-      document.querySelectorAll('#candList .share-box').forEach(b => { b.firstChild.textContent = W.item(); });
+      state.settings.words[lang()][key] = e.target.value;
+      save(); renderStats(); renderHistory(); renderNotDrawn(); renderWordDependent();
       if (!busy && !modalOpen()) renderIdle();
     });
   }
-  bindWord('#unitLabelInput', 'unitLabel');
-  bindWord('#unitCounterInput', 'unitCounter');
-  bindWord('#peopleLabelInput', 'peopleLabel');
-  bindWord('#notDrawnLabelInput', 'notDrawnLabel');
+  bindWord('#unitLabelInput', 'item');
+  bindWord('#unitCounterInput', 'counter');
+  bindWord('#peopleLabelInput', 'people');
+  bindWord('#notDrawnLabelInput', 'notDrawn');
   $('#btnPresetQuota').addEventListener('click', () => {
-    state.settings.unitLabel = '名額';
-    state.settings.unitCounter = '個';
+    Object.assign(state.settings.words[lang()], PRESET_WORDS[lang()]);
     save(); renderAll(); renderHost();
-    toast('Wording set to 名額 / 個');
+    toast(t('toastPreset'));
   });
   $('#showNotDrawnToggle').addEventListener('change', e => {
     state.settings.showNotDrawn = e.target.checked;
@@ -1787,47 +2114,45 @@ kbd { font-family: inherit; font-size: 12px; padding: 2px 6px; border-radius: 6p
   $('#btnResetPool').addEventListener('click', () => {
     state.drawn = [];
     save(); renderAll();
-    toast('Pool reset — all participants are back in.');
+    toast(t('toastPoolReset'));
   });
 
-  /* Clear Winner History — FIXED (uses in-app dialog, gives feedback even when empty) */
   $('#btnClearHistory').addEventListener('click', async () => {
-    if (!state.history.length) { toast('得獎記錄已經係空。'); return; }
+    if (!state.history.length) { toast(t('toastHistEmpty')); return; }
     const r = await askConfirm({
-      title: '清除得獎記錄？',
-      message: `會刪除 ${state.history.length} 條得獎記錄。\n建議先「Export CSV」備份。`,
-      okText: '清除記錄',
-      extraLabel: `同時重設：中獎者放返入抽獎池，「剩餘${W.item()}」重新計數（開新一輪用）`,
+      title: t('cfHistTitle'),
+      message: t('cfHistMsg', state.history.length),
+      okText: t('cfHistOk'),
+      extraLabel: t('cfHistExtra', W),
       extraDefault: true
     });
     if (!r.ok) return;
     state.history = [];
     if (r.extra) { state.drawn = []; state.prizesUsed = 0; }
     save(); renderAll();
-    toast(r.extra ? '已清除記錄，並重設抽獎池同計數。' : '已清除得獎記錄。');
+    toast(r.extra ? t('toastHistClearedReset') : t('toastHistCleared'));
   });
 
   $('#btnFactory').addEventListener('click', async () => {
-    const r = await askConfirm({
-      title: '全部重設？',
-      message: '會清除參加者、權重、名額設定、字眼設定同得獎記錄，回到預設狀態。\n呢個動作冇得還原。',
-      okText: '全部重設'
-    });
+    const r = await askConfirm({ title: t('cfFactoryTitle'), message: t('cfFactoryMsg'), okText: t('cfFactoryOk') });
     if (!r.ok) return;
+    const keepLang = lang();
     localStorage.removeItem(STORE_KEY);
     state = defaultState();
+    state.settings.lang = keepLang;
     selected.clear();
-    save(); renderAll(); fillBulk(); renderHost();
-    toast('Everything has been reset.');
+    save(); applyStaticI18n(); renderAll(); fillBulk(); renderHost();
+    toast(t('toastFactory'));
   });
 
   window.addEventListener('storage', e => {
-    if (e.key === STORE_KEY && !busy) { state = load(); renderAll(); }
+    if (e.key === STORE_KEY && !busy) { state = load(); applyStaticI18n(); renderAll(); }
   });
 
   /* =========================================================
      INIT
      ========================================================= */
+  applyStaticI18n();
   renderAll();
 })();
 </script>
